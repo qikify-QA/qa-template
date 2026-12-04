@@ -31,24 +31,30 @@ Write in English unless QA asks otherwise. Each bug has **only** these parts (th
 ```
 @<Dev>
 
+## QA report
+
 **Bug 1: <short title: where + symptom>**
-Precondition:
-- <concrete data/state: id, value, config>
-Steps:
-1. <action>
-2. …
-Actual: <what was observed, exact number/string/HTTP status>
-Expected (BR2): <correct behavior per BR2>
-[image: evidence/<KEY>/<file>.png]
+- Precondition: <concrete data/state in one line: id, value, config>
+- Steps:
+  1. <action>
+  2. …
+- Actual: <what was observed, exact number/string/HTTP status>
+- Expected (BR2): <correct behavior per BR2>
+- Evidence: [image: evidence/<KEY>/<file>.png]
 
 **Bug 2: …**
 ```
 
+Layout rules:
+- One `## QA report` heading per message, above the first bug. No summary table.
+- The whole `Bug N: <title>` line is bold. Every field sits one level under it as a bullet; numbered steps sit one more level under `Steps`. Indent exactly (2 spaces per level) so the list renders nested.
+- Precondition is one line. Several items → join with `;`.
+
 Style, so the Dev's agent can reproduce right away:
 - One action per step, in order, with concrete input values. No "check" or "verify".
 - Actual and Expected are short, parallel sentences (same subject, different result). Not "displays incorrectly": say what is wrong.
-- Precondition holds only what is needed to reproduce. Don't repeat it in Steps.
-- Images: only ones that prove Actual, at most 2 per bug, placed right after that bug. No image → drop the line.
+- Precondition holds only what is needed to reproduce, on one line. Don't repeat it in Steps.
+- Images: only ones that prove Actual, at most 2 per bug, in the `Evidence` line of that bug. No image → drop the line.
 
 **Dev to tag (B only):** the Jira issue assignee (`getJiraIssue` → `assignee.accountId`). No assignee, or QA wants someone else → QA gives a name/email, look it up with `lookupJiraAccountId`. Never guess an account id; several matches → ask QA to pick.
 
@@ -58,18 +64,17 @@ Show QA in chat, one message per execute run:
 
 ```
 <KEY>: N failed cases
-| Bug | Case | Actual (1 line) | Suggested severity | Image |
-(full content of each bug per section 2, right below the table)
+(section 2 content, without the @<Dev> line)
 Create a Testlane BUG for which ones? ("all", "1, 3", or "none")
 ```
 
-Suggested severity follows case priority (Critical/High → High, Medium → Medium, Low → Low; data loss, data leak, or main flow blocked → Critical). Don't block: the issue's other steps keep running while QA hasn't answered.
+Severity is set from case priority (Critical/High → High, Medium → Medium, Low → Low; data loss, data leak, or main flow blocked → Critical). Don't block: the issue's other steps keep running while QA hasn't answered.
 
 For each bug QA picks:
 1. `report_bug` with `testCaseId` = the bug's first failed case (Testlane id in `testcases.json`), `title` = bug title, `description` = HTML of section 2 (without the Dev tag line), `severity`. Do **not** pass `reportTo` (no Slack/Jira) unless QA asks. A bug covering several cases: record the other cases in `bugs.json` only, don't create duplicate bugs.
 2. Images: `add_bug_image` for each image of that bug.
 3. Write `runs/<KEY>/bugs.json` (`bugId`, `title`, `cases`, `br`, `evidence`, `status: "To Do"`) and the `bugId` on the case in `testcases.json`.
-4. Reply in one line: the bug ids created.
+4. Reply in one line: the bug ids created, with case and severity (e.g. `BUG-57 (TC-004, High)`).
 
 ## 3B. Jira comment (when QA asks)
 
@@ -81,14 +86,18 @@ Send QA the draft, ending with: `Post to <KEY>, tagging <Dev name>? (tell me wha
 2. **Comment:** `addOrEditJiraIssueComment` with `contentFormat: "html"`, exactly the approved draft:
    ```html
    <p><span data-type="mention" data-user-id="<accountId>">@<Dev name></span></p>
-   <h3>Bug 1: <title></h3>
-   <p><strong>Precondition:</strong></p><ul><li>…</li></ul>
-   <p><strong>Steps:</strong></p><ol start="1"><li>…</li></ol>
-   <p><strong>Actual:</strong> …</p>
-   <p><strong>Expected (BR2):</strong> …</p>
+   <h2>QA report</h2>
+   <p><strong>Bug 1: <title></strong></p>
+   <ul>
+     <li><p>Precondition: …</p></li>
+     <li><p>Steps:</p><ol start="1"><li><p>…</p></li><li><p>…</p></li></ol></li>
+     <li><p>Actual: …</p></li>
+     <li><p>Expected (BR2): …</p></li>
+     <li><p>Evidence:</p></li>
+   </ul>
    <figure data-type="media-single" data-layout="center" data-width="60" data-width-type="percentage"><div data-type="media" data-media-type="file" data-id="<fileId>" data-collection="<collection>" data-alt="<file>.png"></div></figure>
    ```
-   Escape `<`, `>`, `&` in content. Each image sits right after its bug.
+   Escape `<`, `>`, `&` in content. `<h2>QA report</h2>` appears once; each image follows its bug's list. No image → drop the Evidence item.
 3. Image upload fails → post the text only if QA agrees to post without images; otherwise stop and report.
 4. Add to that bug in `runs/<KEY>/bugs.json`: `commentId`, `postedAt`, `dev`.
 5. Tell QA: issue link, comment id, number of bugs posted.
