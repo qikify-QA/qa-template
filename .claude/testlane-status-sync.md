@@ -48,6 +48,6 @@ Status cuối được tính lại từ status thật của các case trên Test
 
 ## 4. Không làm
 
-- Không sửa notes / title / tags / assignee của task, không đính ảnh, không comment Jira (chỉ `qa-report-bug` sau khi QA đồng ý), không tự `report_bug` (scope execute vẫn như cũ — chỉ thêm case, update status case và status task).
+- Không sửa notes / title / tags / assignee của task, không đính ảnh, không comment Jira (chỉ `qa-report-bug` sau khi QA đồng ý), agent execute không tự `report_bug` (scope execute vẫn như cũ — chỉ thêm case, update status case và status task). BUG Testlane do `qa-report-bug` tạo khi QA chọn, và đặt `Done` khi QA báo Dev đã fix.
 - Chỉ `qa-prod-verify` được đặt `done`, và chỉ khi production verify của task pass hết. CCR soạn và submit ngay khi task sang `ready-to-deploy` (P6 của `qa-issue-run`), không phải điều kiện của `done`. Đính CCR vào task (`set_task_ccr_file`) là ghi field CCR của task — được phép; không kéo Proposal trên Context Builder Board.
 - Kết quả production ghi vào field `Production` của case (`pass` / `fail` / `not-run` + ngày + spec + evidence hoặc lý do); **không** đổi `status` / `actualResult` staging của case. `not-run` không phải `fail`.

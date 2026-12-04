@@ -17,7 +17,7 @@ Chỉ **ba** việc được ghi lên Testlane:
 
 **KHÔNG** sửa `notes` của task. **KHÔNG** soạn comment Jira. **KHÔNG** đề xuất bước ngoài lề.
 
-**KHÔNG** tự gọi `report_bug` / `update_bug`, kể cả bug rõ ràng. Trình bày bằng chứng + nội dung bug đề xuất trong báo cáo, chờ người dùng quyết. `report_bug` tự đổi status case nên có thể đụng lượt khác đang sửa cùng case.
+**KHÔNG** tự gọi `report_bug` / `update_bug`, kể cả bug rõ ràng (agent chạy nền, không hỏi được người dùng). Ghi bản nháp bug vào báo cáo (mục 5); session chính hiện cho QA và tạo BUG khi QA chọn (`qa-report-bug` 3A). `report_bug` tự đổi status case nên có thể đụng lượt khác đang sửa cùng case.
 
 **KHÔNG** tự đính ảnh lên Testlane. Bằng chứng dạng text/bảng/codepoint trong `actualResult` là đủ cho case `passed`. Case `failed`/`blocked` còn cần screenshot local (mục 3, 4). Người dùng yêu cầu đính ảnh thì dùng `add_test_case_image`: tool nhận base64 inline, nên nén ảnh thật nhỏ trước (base64 khoảng 8KB) để không gõ sai chuỗi.
 
@@ -295,7 +295,7 @@ Vì chỉ message cuối được trả về, báo cáo phải tự đứng đư
 2. **Kết luận về bản fix**: có hoạt động không, dựa trên bằng chứng nào (quan sát trực tiếp).
 3. **Review render**: bảng TC → vùng → đường dẫn ảnh so sánh side-by-side → điều cần nhìn.
 4. **Case blocked/skipped** + đúng thứ đang thiếu (kèm đường dẫn screenshot, nếu có).
-5. **Bug phát hiện** (nếu có): chỉ mô tả cái quan sát được, kèm đường dẫn screenshot. Chưa log lên Testlane, chờ người dùng quyết.
+5. **Bug phát hiện** (nếu có): mỗi bug một khối theo đúng format `qa-report-bug` mục 2 (tên, precondition, steps, actual, expected (BRn), đường dẫn ảnh), thêm dòng `Cases: TC-…` và priority case cao nhất. Gom các case fail cùng nguyên nhân thành một bug. Chép y nguyên vào `results.md` mục Failed. Không log lên Testlane.
 6. **Câu hỏi cần PO/DEV/người dùng chốt.** Tách 2 nhóm: câu đã hỏi sớm (đang chặn nhánh nào), và câu không gấp.
 7. **Kết quả `R finish <run-id>`**, dán nguyên văn: dữ liệu giữ lại (ID/link/owner), thay đổi tạm đã khôi phục (kèm cách xác minh), phần CHƯA khôi phục được và lượt nào bị chặn vì nó.
 8. **Cập nhật flow:** blocked nào đã tự phục hồi (kèm bằng chứng), cách gỡ hoặc thao tác mới cần đưa vào khối C của CCR, và các dòng đã cập nhật trong `.claude/test-data-catalog.md`. Không sửa knowledge tại chỗ.

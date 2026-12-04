@@ -115,6 +115,10 @@ Gọi agent `qa-execute-testcase` cho mỗi issue, prompt ghi đủ:
 - Nhắc: evidence ở `evidence/<KEY>/`; không đính ảnh Testlane, không sửa notes task, không comment Jira; không tự tạo bug; không xoá test data; luôn khôi phục thay đổi tạm thời; chỉ dừng cả lượt khi môi trường sai.
 - Report cuối phải có output của `R finish`.
 Agent ghi `results.md`, đối chiếu status case với Testlane và đặt status task cuối lượt (file đồng bộ, mục 1–3). Câu hỏi đổi setup phát sinh giữa chừng → agent đưa lên đầu báo cáo; skill **chuyển ngay** cho người dùng (không đợi các issue khác xong). `phase = done`.
+- **Có case `failed`:** lượt execute của issue nào xong là **ngay lúc đó** hiện case lỗi trong chat và hỏi có tạo BUG trên Testlane không (`qa-report-bug` mục 3A), không đợi issue khác hay Gate 2. Trong lúc chờ trả lời, các bước khác vẫn chạy. QA chọn bug nào thì tạo bug đó.
+
+### Dev báo đã fix (người dùng nói trong chat)
+Người dùng báo "dev đã fix <KEY>" / "đã fix BUG-…" → **không hỏi lại**: `qa-report-bug` mục 3C đặt các BUG đó sang `Done` trên Testlane, rồi gọi `qa-execute-testcase` chạy lại các case của bug đó (lượt "chạy lại sau khi Dev fix", task về `in-progress`). Case pass → task đi tiếp tới `ready-to-deploy` và P6. Case vẫn fail → hiện lại như trên và hỏi có tạo BUG mới không.
 
 ### P6 — CCR, ngay khi task sang `ready-to-deploy`
 Task kết thúc execute ở `ready-to-deploy` (sau Gate 2 nếu có review render) → soạn CCR theo `how-to-request` của qa-knowledge và **submit luôn**, không đợi deploy hay `done`. Mỗi task một CCR. `phase = ccr-submitted` (hoặc `ccr-not-needed`).
@@ -145,7 +149,7 @@ Một tin, gom mọi issue:
 ## Gate 2 — <KEY>, <KEY>
 | Issue | passed | failed | blocked | skipped | not-run (chờ Q / chờ review render) |
 ### Review render (cần nhìn) — TC → evidence/<KEY>/render-review/<file>.png → điều cần nhìn
-### Failed — mô tả quan sát + screenshot (muốn báo Dev → `qa-report-bug` soạn comment Jira, QA duyệt mới đăng)
+### Failed — case, BUG Testlane đã tạo (hoặc "chưa tạo"); muốn comment Jira cho Dev → `qa-report-bug` 3B
 ### expected-unconfirmed — hành vi thực tế đã ghi, chờ PO/Dev
 ### Câu Q còn mở + case đang chờ
 ### Môi trường: lỗi staging cần báo Dev · data giữ lại · thay đổi chưa khôi phục được (từ `R finish`)
@@ -165,7 +169,7 @@ Báo cáo đầy đủ từng issue ở `runs/<KEY>/results.md` — Gate 2 chỉ
 
 ## Ranh giới
 
-- Không tạo / sửa issue Jira. Comment Jira chỉ qua `qa-report-bug`, sau khi người dùng đồng ý bản nháp. Không tự `report_bug` trên Testlane.
+- Không tạo / sửa issue Jira. Comment Jira chỉ qua `qa-report-bug`, sau khi người dùng đồng ý bản nháp. BUG Testlane chỉ tạo khi người dùng chọn (`qa-report-bug` 3A); đặt BUG `Done` khi người dùng báo Dev đã fix, không hỏi lại (3C).
 - Không xoá test data — chỉ khi người dùng yêu cầu.
 - Không coi workaround là tiêu chí Pass; quan sát mới không tự thành business rule (ghi vào analysis/decisions dưới dạng assumption, chờ xác nhận).
-- Người dùng chỉ bị hỏi ở Gate 1, P4 (nếu có việc cần làm tay), câu đổi setup phát sinh giữa chừng, và Gate 2.
+- Người dùng chỉ bị hỏi ở Gate 1, P4 (nếu có việc cần làm tay), câu đổi setup phát sinh giữa chừng, câu "tạo BUG cho case failed nào" sau mỗi lượt execute, và Gate 2.

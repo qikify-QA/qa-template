@@ -11,7 +11,7 @@ qa-issue-run <KEY>
             └─ qa-gen-testcase    sinh nháp bám scope → lint → review 1 lần (qa-testcase-review) → tạo lên Testlane
                  └─ qa-test-data   dựng data, tạo Postman hoặc script API
                       └─ qa-execute-testcase   preflight, chạy case, ghi status về Testlane
-                           └─ Gate 2   báo cáo cuối và ảnh cần người xem; bug → qa-report-bug (soạn comment Jira, QA duyệt mới đăng)
+                           └─ Gate 2   báo cáo cuối và ảnh cần người xem; case failed → hỏi QA tạo BUG Testlane; Dev báo fix → BUG Done, chạy lại
                                 └─ qa-create-ccr    task ready-to-deploy: soạn CCR và submit luôn
                                      └─ qa-prod-verify   viết spec; sau deploy: verify production, Done
 ```
@@ -55,7 +55,9 @@ Người chỉ review ở Gate 1 và Gate 2. Gặp lỗi thì ghi lại và ch�
 | Sinh test case | `tạo test case cho PROJ-123` |
 | Dựng test data | `tạo test data cho task PROJ-123` |
 | Chạy test case | `execute task PROJ-123` |
+| Tạo BUG Testlane cho case failed | tự hỏi sau mỗi lượt execute, hoặc `tạo bug PROJ-123` |
 | Báo bug cho Dev (comment Jira, duyệt trước khi đăng) | `report bug PROJ-123` |
+| Dev đã fix: BUG → Done, chạy lại case | `dev đã fix PROJ-123` |
 | Verify sau deploy | `đã deploy PROJ-123, verify production` |
 | Cập nhật knowledge | `tạo CCR từ PROJ-123` |
 

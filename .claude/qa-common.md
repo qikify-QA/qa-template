@@ -16,6 +16,7 @@ Mọi skill (`qa-*`) và agent trong `.claude/` tuân theo file này. File riên
 - **Không đọc context trên Testlane** (`get_project_context`, `get_project_context_file`, `search_knowledge`). Testlane chỉ dùng cho task, case, kết quả.
 - `list_tasks` trên project lớn có thể vượt giới hạn output: kết quả lưu ra file, đọc bằng `jq`/python.
 - Status task/case: `.claude/testlane-status-sync.md`.
+- BUG: chỉ `qa-report-bug` tạo (`report_bug`, sau khi QA chọn case failed, không truyền `reportTo`) và đặt `Done` (`update_bug`, khi QA báo Dev đã fix, không hỏi lại). Agent chạy nền không tạo bug.
 
 ## Jira
 - Chỉ đọc (`getJiraIssue`, kèm `comment`; `cloudId` từ `getAccessibleAtlassianResources`). Không tạo, sửa, comment, gắn label issue nào. Không JQL quét project.
