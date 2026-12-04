@@ -20,7 +20,7 @@ Người dùng giao lẻ từng bước thì vẫn gọi skill/agent tương ứ
 | `<knowledge>/_flows/troubleshooting.md` | Cách gỡ block đã gặp |
 | `<knowledge>/_flows/` | Cách thao tác, đọc `README.md` rồi đúng file theo chủ đề |
 | `scripts/qa_runctl.py` (gọi tắt `R`) | Nhật ký lượt chạy, giữ quyền tài nguyên dùng chung |
-| Skill `qa-requirement-analysis`, `qa-gen-testcase`; agent `qa-testcase-review`, `qa-test-data`, `qa-execute-testcase`, `qa-prod-verify` | Từng bước — skill này chỉ điều phối |
+| Skill `qa-requirement-analysis`, `qa-gen-testcase`, `qa-create-ccr`, `qa-report-bug`; agent `qa-testcase-review`, `qa-test-data`, `qa-execute-testcase`, `qa-prod-verify` | Từng bước — skill này chỉ điều phối |
 
 Luật chung cho mọi bước (knowledge, state một chế độ, Testlane, Jira, credential, ghi mốc thời gian): `.claude/qa-common.md`.
 
@@ -38,11 +38,11 @@ Luật chung cho mọi bước (knowledge, state một chế độ, Testlane, Ji
 | `ledger.md` | qa-test-data | Ledger data của issue |
 | `context.md` | `node scripts/qa/kb_context.mjs` (gọi trong qa-requirement-analysis) | Knowledge của các key IA: oracle / cần xác nhận / quan sát / gap |
 | `context.json` | `kb_context.mjs` | Full SHA của snapshot, key, kết quả pull |
-| `ccr.md` | qa-prod-verify (P7) | CCR của task, đính vào task Testlane |
+| `ccr.md` | qa-issue-run (P6) | CCR của task, đính vào task và submit ngay khi task `ready-to-deploy` |
 | `results.md` | qa-execute-testcase | Báo cáo execute (= Gate 2 của issue) |
 | `timeline.jsonl` | `scripts/issue_timing.py` | Mốc thời gian từng bước làm / chờ (chỉ ghi nối thêm) |
 
-`phase` lần lượt: `init → analyzed → cases-drafted → cases-reviewed → cases-created → gate1 → data-ready → preflight → executing → done → prod-ready → prod-verified → ccr-attached → (done) | prod-failed | prod-not-run`.
+`phase` lần lượt: `init → analyzed → cases-drafted → cases-reviewed → cases-created → gate1 → data-ready → preflight → executing → done → ccr-submitted | ccr-not-needed | ccr-attached → prod-ready → prod-verified (done) | prod-failed | prod-not-run`.
 
 **Chạy tiếp khi bị ngắt:** đọc `state.json`, **đối chiếu Testlane trước** (`.claude/testlane-status-sync.md` mục 3), bắt đầu lại từ phase đang dở; file của phase đã xong thì dùng lại, không làm lại. Phase `executing` bị ngắt → lượt mới gọi `R start` sẽ hiện `pending` của lượt cũ; agent execute xử lý theo quy tắc khôi phục.
 
@@ -116,11 +116,27 @@ Gọi agent `qa-execute-testcase` cho mỗi issue, prompt ghi đủ:
 - Report cuối phải có output của `R finish`.
 Agent ghi `results.md`, đối chiếu status case với Testlane và đặt status task cuối lượt (file đồng bộ, mục 1–3). Câu hỏi đổi setup phát sinh giữa chừng → agent đưa lên đầu báo cáo; skill **chuyển ngay** cho người dùng (không đợi các issue khác xong). `phase = done`.
 
-### P6 — Spec production (task vừa `ready-to-deploy`)
-Task kết thúc execute ở `ready-to-deploy` (sau Gate 2 nếu có review render) → gọi agent `qa-prod-verify` chế độ **author** (prompt: key, `runs/<KEY>/`). Agent chọn happy case, viết spec theo object, dựng fixture, chạy pass trên staging. `phase = prod-ready`. Task `waiting-for-dev` thì chưa làm P6 — làm khi chạy lại và đạt `ready-to-deploy`.
+### P6 — CCR, ngay khi task sang `ready-to-deploy`
+Task kết thúc execute ở `ready-to-deploy` (sau Gate 2 nếu có review render) → soạn CCR theo `how-to-request` của qa-knowledge và **submit luôn**, không đợi deploy hay `done`. Mỗi task một CCR. `phase = ccr-submitted` (hoặc `ccr-not-needed`).
+- **Không cần CCR:** đối chiếu BR của thay đổi với `runs/<KEY>/context.md`. Mọi BR đã có trong knowledge đúng như đã verify, và không có mục cập nhật flow nào, thì không soạn CCR. Ghi `ccr: { outcome: "not-needed", reason, kb_refs: [<product>/<object>/<kb_id>, ...] }` vào `runs/<KEY>/state.json`, không đổi status task. Không tạo CCR rỗng hoặc lặp lại canon. Còn nghi ngờ thì soạn CCR.
+- **Soạn** bằng skill `qa-create-ccr` (tool `Skill`, args có `workflow`: skill không hỏi lại). Repo đích `$QA_KNOWLEDGE_DIR`, product `$QA_PRODUCT`. Input lấy từ `runs/<KEY>/` (`analysis.md`, `decisions.md`, `testcases.json`, `results.md`). Đọc Jira chỉ khi MCP Atlassian dùng được.
+  - **Claim** = BR của thay đổi có case `passed` trên staging. Không đưa case `expected-unconfirmed`, assumption chưa được trả lời, hay quan sát ngoài BR.
+  - **Nguồn:** ghi đúng 1 loại mỗi claim. `decisions.md` có câu trả lời PO/Dev thì dùng `po_dev_confirm` và ghi id case ở Locator. Không có thì dùng `test_case` (id case Testlane + ngày chạy staging) kèm **Căn cứ expected**: ticket, comment hoặc spec mà expected dựa vào, lấy từ Notes của case hoặc BR mà `Scope ref` trỏ tới. Ngày nguồn = ngày chạy test hoặc ngày comment, **không** phải ngày resolve ticket. Trích nguyên văn: expected result / actual result của case, câu trả lời trong `decisions.md`.
+  - **Object / feature:** key IA của analysis. Key nằm ở dòng `Knowledge gap:` (key local): `feature_key` ghi `MỚI: <slug>`, kèm `name` và `scope` (Thuộc / Không thuộc) lấy từ `node scripts/qa/sync_objects.mjs --show <key>`. Object local: nêu thành ghi chú trong claim, không ghi như key có thật. Không đưa tag mã ticket.
+  - **Không hỏi người dùng:** mức gấp `MEDIUM` (dùng `HIGH` chỉ khi CCR sửa một item knowledge đang sai với hành vi vừa verify trên staging), 1 CCR cho task này, chỉ giữ khối có dùng. Ghi các lựa chọn này vào report.
+  - Lưu file: `runs/<KEY>/ccr.md`. Mọi dòng ở mục "BR cho CCR" của analysis đưa vào cùng CCR như một claim (nguồn `po_dev_confirm`, người xác nhận và trích nguyên văn lấy từ bảng). Mục "Cập nhật flow" trong `results.md` đưa vào khối C.
+- **Đính vào task:** `get_task_ccr` trước. `ccrStatus = submitted` nghĩa là task đã submit rồi, không đính lại. Lấy lại proposal id: `list_context_board_proposals({ project_id })`, tìm Proposal có `sourceTaskId` = id task Testlane, ghi vào `runs/<KEY>/state.json` (`ccr`). Không tìm thấy thì báo người dùng. Còn lại thì `set_task_ccr_file` (filename `CCR-<YYYY-MM-DD>-<KEY>.md`).
+- **Submit** bằng `submit_task_ccr`. Session chưa có tool này thì dừng ở đây: `phase = ccr-attached`, báo người dùng. **Không** dùng `create_proposal` thay thế, vì proposal tạo kiểu đó mất liên kết với task.
+- **Không** kéo Proposal: để ở `Todo`, context builder tự nhặt (theo `qa-create-ccr`, bản gốc ở qa-knowledge). Phần xử lý sau submit không còn liên quan tới task.
+- Submit lỗi (vd còn `<<<`): sửa file, đính lại, submit lại. Vẫn lỗi thì báo lỗi; không chặn P7.
+- Submit thành công: ghi proposal id vào `runs/<KEY>/state.json` (`ccr`), kèm `knowledge_sha` lấy từ `runs/<KEY>/context.json`. Status task giữ `ready-to-deploy`.
+- Production verify sau đó fail và Dev sửa làm đổi hành vi đã gửi: soạn CCR bổ sung cho đúng claim đó (ghi `SUPERSEDES` claim cũ), không sửa CCR đã submit.
+
+### P7 — Spec production
+Sau P6 → gọi agent `qa-prod-verify` chế độ **author** (prompt: key, `runs/<KEY>/`). Agent chọn happy case, viết spec theo object, dựng fixture, chạy pass trên staging. `phase = prod-ready`. Task `waiting-for-dev` thì chưa làm P6–P7 — làm khi chạy lại và đạt `ready-to-deploy`.
 
 ### Sau deploy — verify production (người dùng gọi trong chat)
-Người dùng báo "đã deploy PROJ-123, PROJ-124" → gọi `qa-prod-verify` chế độ **verify** với **cả danh sách** một lần (runner gộp spec, bỏ trùng, chạy song song). Pass hết → agent soạn CCR, đính vào task, submit (P7), rồi mới đặt `done`; chưa submit được thì task giữ `ready-to-deploy`. Còn fail → `waiting-for-dev`. Proposal để ở `Todo`, context builder tự nhặt. Task chưa có P6 → làm P6 trước (author) rồi verify. `phase = prod-verified` / `ccr-attached` / `prod-failed` / `prod-not-run` (chưa kết luận: thiếu fixture/session — task giữ `ready-to-deploy`).
+Người dùng báo "đã deploy PROJ-123, PROJ-124" → gọi `qa-prod-verify` chế độ **verify** với **cả danh sách** một lần (runner gộp spec, bỏ trùng, chạy song song). Pass hết → agent đặt `done` (CCR đã submit ở P6). Còn fail → `waiting-for-dev`. Task chưa có P6–P7 → làm trước rồi verify. `phase = prod-verified` (= done) / `prod-failed` / `prod-not-run` (chưa kết luận: thiếu fixture/session — task giữ `ready-to-deploy`).
 
 ### Gate 2 — báo cáo cuối
 Đầu báo cáo mỗi issue có dòng `Testlane: N case khớp, M ghi bù, K giữ theo người dùng; task <id> → <status>`. Người dùng trả lời review render / quyết định case → cập nhật case đó rồi tính lại status task.
@@ -129,7 +145,7 @@ Một tin, gom mọi issue:
 ## Gate 2 — <KEY>, <KEY>
 | Issue | passed | failed | blocked | skipped | not-run (chờ Q / chờ review render) |
 ### Review render (cần nhìn) — TC → evidence/<KEY>/render-review/<file>.png → điều cần nhìn
-### Failed — mô tả quan sát + screenshot (chưa tạo bug; hỏi trước khi report_bug)
+### Failed — mô tả quan sát + screenshot (muốn báo Dev → `qa-report-bug` soạn comment Jira, QA duyệt mới đăng)
 ### expected-unconfirmed — hành vi thực tế đã ghi, chờ PO/Dev
 ### Câu Q còn mở + case đang chờ
 ### Môi trường: lỗi staging cần báo Dev · data giữ lại · thay đổi chưa khôi phục được (từ `R finish`)
@@ -149,7 +165,7 @@ Báo cáo đầy đủ từng issue ở `runs/<KEY>/results.md` — Gate 2 chỉ
 
 ## Ranh giới
 
-- Không tạo / sửa / comment issue Jira. Không tự `report_bug` trên Testlane.
+- Không tạo / sửa issue Jira. Comment Jira chỉ qua `qa-report-bug`, sau khi người dùng đồng ý bản nháp. Không tự `report_bug` trên Testlane.
 - Không xoá test data — chỉ khi người dùng yêu cầu.
 - Không coi workaround là tiêu chí Pass; quan sát mới không tự thành business rule (ghi vào analysis/decisions dưới dạng assumption, chờ xác nhận).
 - Người dùng chỉ bị hỏi ở Gate 1, P4 (nếu có việc cần làm tay), câu đổi setup phát sinh giữa chừng, và Gate 2.

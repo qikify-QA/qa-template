@@ -19,6 +19,7 @@ Mọi skill (`qa-*`) và agent trong `.claude/` tuân theo file này. File riên
 
 ## Jira
 - Chỉ đọc (`getJiraIssue`, kèm `comment`; `cloudId` từ `getAccessibleAtlassianResources`). Không tạo, sửa, comment, gắn label issue nào. Không JQL quét project.
+- Ngoại lệ duy nhất: skill `qa-report-bug` thêm comment bug (tag Dev) vào issue gốc, **chỉ sau khi QA đồng ý bản nháp** trong chat.
 
 ## Credential
 - Đọc từ `.env` bằng Python regex lấy phần trong dấu nháy (`KEY="value" # ghi chú`), không dùng `cut`: lấy cả nháy và comment làm token 401 giả. Kiểm định dạng trước khi kết luận token chết.

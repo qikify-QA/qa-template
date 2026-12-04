@@ -11,8 +11,9 @@ qa-issue-run <KEY>
             └─ qa-gen-testcase    sinh nháp bám scope → lint → review 1 lần (qa-testcase-review) → tạo lên Testlane
                  └─ qa-test-data   dựng data, tạo Postman hoặc script API
                       └─ qa-execute-testcase   preflight, chạy case, ghi status về Testlane
-                           └─ Gate 2   báo cáo cuối và ảnh cần người xem
-                                └─ qa-prod-verify   sau deploy: verify production, gửi CCR, Done
+                           └─ Gate 2   báo cáo cuối và ảnh cần người xem; bug → qa-report-bug (soạn comment Jira, QA duyệt mới đăng)
+                                └─ qa-create-ccr    task ready-to-deploy: soạn CCR và submit luôn
+                                     └─ qa-prod-verify   viết spec; sau deploy: verify production, Done
 ```
 
 Người chỉ review ở Gate 1 và Gate 2. Gặp lỗi thì ghi lại và chạy tiếp các case không liên quan.
@@ -54,6 +55,7 @@ Người chỉ review ở Gate 1 và Gate 2. Gặp lỗi thì ghi lại và ch�
 | Sinh test case | `tạo test case cho PROJ-123` |
 | Dựng test data | `tạo test data cho task PROJ-123` |
 | Chạy test case | `execute task PROJ-123` |
+| Báo bug cho Dev (comment Jira, duyệt trước khi đăng) | `report bug PROJ-123` |
 | Verify sau deploy | `đã deploy PROJ-123, verify production` |
 | Cập nhật knowledge | `tạo CCR từ PROJ-123` |
 
@@ -69,7 +71,7 @@ Helper riêng của product đặt ở `scripts/qa/product/<product>.mjs`, xem [
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `.claude/skills/` | `qa-issue-run`, `qa-requirement-analysis`, `qa-gen-testcase`, `qa-create-ccr` |
+| `.claude/skills/` | `qa-issue-run`, `qa-requirement-analysis`, `qa-gen-testcase`, `qa-create-ccr`, `qa-report-bug` |
 | `.claude/qa-common.md` | Luật chung cho mọi skill/agent (knowledge, state, Testlane, Jira, credential, ghi mốc thời gian) |
 | `.claude/references/` | Phần chỉ đọc khi cần (vd data API cho `qa-test-data`) |
 | `.claude/agents/` | `qa-testcase-review`, `qa-execute-testcase`, `qa-test-data`, `qa-prod-verify` |
