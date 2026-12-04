@@ -20,7 +20,7 @@ Người dùng giao lẻ từng bước thì vẫn gọi skill/agent tương ứ
 | `<knowledge>/_flows/troubleshooting.md` | Cách gỡ block đã gặp |
 | `<knowledge>/_flows/` | Cách thao tác, đọc `README.md` rồi đúng file theo chủ đề |
 | `scripts/qa_runctl.py` (gọi tắt `R`) | Nhật ký lượt chạy, giữ quyền tài nguyên dùng chung |
-| Skill `qa-requirement-analysis`, `gen-testcase`, `create-test-data`; agent `qa-test-data`, `qa-execute-testcase`, `qa-prod-verify` | Từng bước — skill này chỉ điều phối |
+| Skill `qa-requirement-analysis`, `gen-testcase`, `create-test-data`; agent `qa-testcase-review`, `qa-test-data`, `qa-execute-testcase`, `qa-prod-verify` | Từng bước — skill này chỉ điều phối |
 
 `<knowledge>/` là `$QA_KNOWLEDGE_DIR/products/$QA_PRODUCT/`. Product chưa có guide/flow: ghi nhận thiếu, dùng Jira + KB + khám phá thực tế, đề xuất bổ sung qua CCR khối C, không dừng quy trình.
 
@@ -29,8 +29,10 @@ Người dùng giao lẻ từng bước thì vẫn gọi skill/agent tương ứ
 | File | Ai ghi | Nội dung |
 |---|---|---|
 | `state.json` | skill này | `{"key", "title", "phase", "gate1": "auto-pass|waiting|answered", "server", "runId", "testlane": {"taskId", "taskStatus", "synced"}, "updated"}` |
-| `analysis.md` | qa-requirement-analysis | Bản Requirement Analysis đủ các mục |
-| `decisions.md` | qa-requirement-analysis, skill này | Bảng `Q`/`A`: câu hỏi, đề xuất, **câu trả lời** (ai, ngày), case bị ảnh hưởng, đã áp chưa |
+| `analysis.md` | qa-requirement-analysis | Bản Requirement Analysis: BR, IA, Out of Scope, R, Environment Limits, Readiness, BR cho CCR |
+| `decisions.md` | qa-requirement-analysis, gen-testcase, skill này | Nguồn duy nhất của Self-resolved và bảng `Q`/`A`: câu hỏi, đề xuất, **câu trả lời** (ai, ngày), case bị ảnh hưởng, đã áp chưa |
+| `testcases.draft.json` | gen-testcase | Lô nháp, qua `lint_cases.mjs` + một lần review trước khi lên Testlane |
+| `review.json` | agent qa-testcase-review | Thay đổi đã áp + câu hỏi chuyển thành `A`/`Q` |
 | `testcases.json` | gen-testcase | Task Testlane + mapping case, nhãn, mã `A`/`Q` |
 | `data.json` | qa-test-data, create-test-data | ID data đã dựng, case phục vụ, phần blocked |
 | `ledger.md` | qa-test-data | Ledger data của issue |
@@ -40,7 +42,7 @@ Người dùng giao lẻ từng bước thì vẫn gọi skill/agent tương ứ
 | `results.md` | qa-execute-testcase | Báo cáo execute (= Gate 2 của issue) |
 | `timeline.jsonl` | `scripts/issue_timing.py` | Mốc thời gian từng bước làm / chờ (chỉ ghi nối thêm) |
 
-`phase` lần lượt: `init → analyzed → cases-created → gate1 → data-ready → preflight → executing → done → prod-ready → prod-verified → ccr-attached → (done) | prod-failed | prod-not-run`.
+`phase` lần lượt: `init → analyzed → cases-drafted → cases-reviewed → cases-created → gate1 → data-ready → preflight → executing → done → prod-ready → prod-verified → ccr-attached → (done) | prod-failed | prod-not-run`.
 
 **Chạy tiếp khi bị ngắt:** đọc `state.json`, **đối chiếu Testlane trước** (`.claude/testlane-status-sync.md` mục 3), bắt đầu lại từ phase đang dở; file của phase đã xong thì dùng lại, không làm lại. Phase `executing` bị ngắt → lượt mới gọi `R start` sẽ hiện `pending` của lượt cũ; agent execute xử lý theo quy tắc khôi phục.
 
@@ -82,14 +84,15 @@ Mỗi bước ghi `start` ngay trước khi bắt đầu và `end` ngay khi xong
 Gọi skill `qa-requirement-analysis` (tool `Skill`, args: `<KEY> — gọi từ qa-issue-run`). Skill đó áp **thang quyết định** (ticket/comment → knowledge `CONFIRMED_EXPECTED` → probe staging/production read-only → tính năng tương tự), ghi `analysis.md` + `decisions.md`, không hỏi giữa chừng. `phase = analyzed`.
 
 ### P2 — Sinh test case
-Gọi skill `gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs/<KEY>/analysis.md`). Mỗi case truy về một mục scope (`BR`/`IA`/Risk) của bản phân tích, không case ngoài scope, không trần số lượng; nhãn `expected-unconfirmed` / `env-blocked`; mã `A`/`Q`. Ghi `testcases.json`. `phase = cases-created`.
+Gọi skill `gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs/<KEY>/analysis.md`). Mỗi case truy về một mục scope (`BR`/`IA`/`R`) của bản phân tích, có `source` cho expected, không case ngoài scope, không trần số lượng; nhãn `expected-unconfirmed` / `env-blocked`; mã `A`/`Q`. Skill đó tự chạy nháp → `lint_cases.mjs` (`phase = cases-drafted`) → agent `qa-testcase-review` **đúng một lần** (`phase = cases-reviewed`) → tạo lên Testlane, ghi `testcases.json` (`phase = cases-created`). Câu hỏi của reviewer đã thành `A`/`Q` trong `decisions.md`, đi chung Gate 1; không có vòng review thứ hai.
 
 ### Gate 1 — một lần duy nhất
 - **Tự qua** khi `Readiness = Ready` và không có câu blocking: ghi `decisions.md` "Gate 1: auto-pass (Ready)", `gate1 = auto-pass`, đi tiếp không báo.
 - **Còn câu blocking** → gửi **một** tin **cho người dùng trong chat**, gom tất cả issue trong lượt. Skill **không tự gửi cho PO/Dev** (không comment Jira, không nhắn ở đâu khác): người dùng tự quyết gửi câu nào, gửi qua đâu, rồi dán câu trả lời lại.
   ```
   ## Gate 1 — cần trả lời (đúng/sai là đủ)
-  ### <KEY> <title> — Readiness: Partially Ready · Testlane task <id>, N case (bảng Scope ref → case ở analysis/testcases)
+  ### <KEY> <title> — Readiness: Partially Ready · Testlane task <id>, N case · reviewer đã sửa M case
+  | Scope ref | Case |   (output của lint_cases.mjs, để người dùng thấy độ phủ mà không phải mở từng case)
   | Mã | Câu hỏi | Đề xuất | Case chờ |
   ### Assumption đang dùng (không cần trả lời nếu đồng ý)
   | Mã | Giả định | Case dựa vào |

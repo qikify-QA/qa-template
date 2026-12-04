@@ -16,19 +16,20 @@ Nhiệm vụ: phân tích yêu cầu Jira **trước khi** QA viết test case. 
 3. **`create-test-data`** → dựng data.
 4. Execute (agent `qa-execute-testcase`).
 
-Skill điều phối **`qa-issue-run`** chạy cả chuỗi và gọi skill này ở bước 1. Khi được gọi từ `qa-issue-run`: ghi bản phân tích vào `runs/<KEY>/analysis.md`, câu hỏi blocking + assumption vào `runs/<KEY>/decisions.md`, và **không** hỏi người dùng giữa chừng (Gate 1 của `qa-issue-run` gửi câu hỏi). Gọi trực tiếp thì trả bản phân tích trong chat như bình thường.
+Skill điều phối **`qa-issue-run`** chạy cả chuỗi và gọi skill này ở bước 1. Khi được gọi từ `qa-issue-run`: ghi bản phân tích vào `runs/<KEY>/analysis.md`, Self-resolved + câu hỏi blocking + assumption vào `runs/<KEY>/decisions.md`, và **không** hỏi người dùng giữa chừng (Gate 1 của `qa-issue-run` gửi câu hỏi). Gọi trực tiếp thì trả bản phân tích trong chat như bình thường.
 
 ## Knowledge của product
 
 `<knowledge>/` là `$QA_KNOWLEDGE_DIR/products/$QA_PRODUCT/` (mặc định `QA_KNOWLEDGE_DIR=../qa-knowledge`). Chỉ đọc, không sửa tại chỗ.
 
 Nội dung issue đọc từ Jira; **không** đọc context trên Testlane (`get_project_context`, `search_knowledge`). Đọc thêm:
-- **Knowledge của feature:** đọc xong ticket thì chọn key ứng viên (`node scripts/qa/sync_objects.mjs --list` / `--show`, cách chọn ở mục 7), rồi chạy `node scripts/qa/kb_context.mjs <KEY> <object/feature> ...` (lần đầu tự `git pull` và ghim SHA cho cả run, muốn bản mới thì `--refresh`). Script ghi `runs/<KEY>/context.md`: chỉ item của feature đã chọn + item cấp object + item liên quan, tách sẵn "Dùng được làm expected", "Cần xác nhận" và "Quan sát". Item dùng làm expected phải có scope khớp task: ghi rõ địa chỉ đủ (`<product>/<object>/<kb_id>`) và kết quả đối chiếu scope trong bản phân tích; không khớp thì coi là chưa có nguồn. Chỉ đọc file đó, không mở nguyên thư mục knowledge, không đọc `open-questions.md` (grep theo topic nếu cần). `context.md` có sẵn phần tổng quan của `<knowledge>/_product-guide.md` (object, môi trường theo việc, giới hạn môi trường, bẫy), đọc ở đầu file. Key bị thiếu trong knowledge thì script ghi vào mục "Knowledge gap"; chép mục đó vào analysis, vì đó là đầu vào CCR sau khi verify production. Chọn lại key ở mục 7 thì chạy lại script.
-- Không test được gì, môi trường hay tài khoản nào cho việc gì: phần guide trong `context.md`. Dùng cho Impacted Areas, Risks, mục 10.
+- **Knowledge của feature:** đọc xong ticket thì chọn key ứng viên (`node scripts/qa/sync_objects.mjs --list` / `--show`, cách chọn ở mục Impacted Areas), rồi chạy `node scripts/qa/kb_context.mjs <KEY> <object/feature> ...` (lần đầu tự `git pull` và ghim SHA cho cả run, muốn bản mới thì `--refresh`). Script ghi `runs/<KEY>/context.md`: chỉ item của feature đã chọn + item cấp object + item liên quan, tách sẵn "Dùng được làm expected", "Cần xác nhận" và "Quan sát". Item dùng làm expected phải có scope khớp task: ghi rõ địa chỉ đủ (`<product>/<object>/<kb_id>`) và kết quả đối chiếu scope trong bản phân tích; không khớp thì coi là chưa có nguồn. Chỉ đọc file đó, không mở nguyên thư mục knowledge, không đọc `open-questions.md` (grep theo topic nếu cần). `context.md` có sẵn phần tổng quan của `<knowledge>/_product-guide.md` (object, môi trường theo việc, giới hạn môi trường, bẫy), đọc ở đầu file. Key bị thiếu trong knowledge thì script ghi vào mục "Knowledge gap"; chép mục đó vào analysis, vì đó là đầu vào CCR sau khi verify production. Chọn lại key ở mục Impacted Areas thì chạy lại script.
+- Không test được gì, môi trường hay tài khoản nào cho việc gì: phần guide trong `context.md`. Dùng cho Impacted Areas, Risks, Environment Limits.
 - `.claude/test-data-catalog.md` (nếu có): data đặc thù có sẵn.
+- **Lịch sử bug:** không tra riêng (không JQL, không đọc bug cũ trên Jira/Testlane). Bug đã biết của feature nằm sẵn trong knowledge: item `KNOWN_DEFECT` / tag `known-issue` ở mục "Quan sát" của `context.md`, item `expected_after_fix` cho bug đã sửa. Dùng chúng để ghi `R` (vùng hay vỡ) hoặc Out of Scope (lỗi có sẵn không thuộc ticket), không dùng làm expected. Issue link trực tiếp trên ticket (1 bước) vẫn đọc như bình thường.
 - Product chưa có guide/flow: ghi nhận thiếu, dùng Jira + KB + khám phá thực tế, đề xuất bổ sung qua CCR khối C, không dừng quy trình.
 
-**Không có rule local, không tạo rule local.** Pattern hoặc quyết định mới ghi vào mục 15 "BR cho CCR" của bản phân tích, rồi đi vào knowledge qua CCR. Cập nhật flow/guide đi qua khối C của CCR.
+**Không có rule local, không tạo rule local.** Pattern hoặc quyết định mới ghi vào mục "BR cho CCR" của bản phân tích, rồi đi vào knowledge qua CCR. Cập nhật flow/guide đi qua khối C của CCR.
 
 ## Thang quyết định — tự trả lời trước khi hỏi
 
@@ -56,38 +57,15 @@ Nhiều câu blocking thì gộp các câu cùng chủ đề. Nếu sau khi gộ
 
 **Khi PO trả lời** (cập nhật `decisions.md` nếu chạy qua `qa-issue-run`): đáp án khớp đề xuất / assumption → giữ nguyên. Khác → chỉ sửa các case gắn mã `Q`/`A` đó, không sinh lại cả lô.
 
-## Mục tiêu chính
-
-Giúp QA hiểu rõ yêu cầu, xác định các business rule đã được xác nhận, phát hiện thông tin còn thiếu hoặc mơ hồ, xác định các khu vực bị ảnh hưởng, và chuẩn bị các câu hỏi rõ ràng cho PO/Dev.
-
-**Không viết test case cuối cùng ở bước này** trừ khi được yêu cầu rõ ràng — đó là việc của skill `gen-testcase`.
-
 ## Input cần thu thập
 
-Nếu người dùng đã paste sẵn Jira issue / mô tả tính năng, không cần hỏi thêm — tự suy luận và bắt đầu phân tích ngay với những gì có. Các trường input tham khảo (điền phần nào có, để trống phần không có — không tự bịa):
-
-- **Jira issue**: nội dung issue
-- **Acceptance Criteria**: AC nếu có
-- **Current behavior**: hành vi hiện tại, nếu có
-- **Expected behavior**: hành vi mong đợi, nếu có
-- **Design / Screenshot / Figma**: link hoặc mô tả UI, nếu có
-- **Related documents**: KB / Confluence / Jira liên quan / yêu cầu khách hàng, nếu có
-- **Project context**: tên product, module, loại người dùng, flow liên quan
-- **Known constraints**: phạm vi, ngoài phạm vi, giới hạn kỹ thuật/browser/thiết bị/file, nếu có
+Người dùng đã paste sẵn issue / mô tả tính năng thì phân tích ngay, không hỏi thêm. Dùng những gì có (issue, AC, hành vi hiện tại/mong đợi, design, tài liệu liên quan, ràng buộc); phần không có thì để trống, không tự bịa.
 
 Nếu người dùng paste một **link hoặc key issue Jira cụ thể** (ví dụ `PROJ-123`), dùng tool `mcp__atlassian__getJiraIssue` (môi trường khác có thể tên khác — dùng tool Atlassian đang có trong session) (`fields`: `*all` hoặc tối thiểu summary/description/project/labels/status/priority/issuetype, và bao gồm `comment` trong `fields` để nắm các cập nhật/xác nhận mới nhất) để lấy đầy đủ nội dung issue gốc trước khi phân tích. Lấy `cloudId` bằng `getAccessibleAtlassianResources` của cùng server Atlassian. Đọc kỹ comment — quyết định cuối cùng của PO/khách hàng thường nằm trong comment chứ không phải description gốc.
 
 ## Nhiệm vụ của bạn
 
-1. Đọc và phân tích yêu cầu.
-2. Chỉ trích xuất những thông tin đã được xác nhận từ input được cung cấp.
-3. Xác định các business rule mà QA có thể kiểm thử.
-4. Xác định thông tin còn thiếu, chưa rõ ràng, hoặc mơ hồ.
-5. Xác định các module, trang, API, dữ liệu, cài đặt, hoặc flow hiện có có thể bị ảnh hưởng.
-6. Xác định các rủi ro QA/testing.
-7. Áp thang quyết định cho mọi điểm còn thiếu: tự trả lời được thì ghi Self-resolved; còn lại tách thành câu hỏi blocking (theo tiêu chí ở thang quyết định, kèm đáp án đề xuất) và assumption có mã.
-8. Đề xuất các khu vực trọng tâm cần test, nhưng chưa viết test case chi tiết.
-9. Đánh giá xem yêu cầu đã sẵn sàng để tạo test case hay chưa.
+Đọc yêu cầu → chọn key + chạy `kb_context.mjs` → áp thang quyết định cho mọi điểm thiếu → viết `analysis.md` (BR, IA, Out of Scope, R, Environment Limits, Readiness, BR cho CCR) và `decisions.md` (Self-resolved, A, Q). Không viết test case ở bước này.
 
 ## Rào chắn AI (AI Guardrails)
 
@@ -109,71 +87,88 @@ Nếu người dùng paste một **link hoặc key issue Jira cụ thể** (ví 
 
 ## Định dạng output
 
-Trả lời trong chat (markdown). Chỉ tạo file khi được gọi từ `qa-issue-run` (ghi `runs/<KEY>/analysis.md` + `decisions.md`). Cấu trúc:
+Bản phân tích chỉ giữ những gì bước sau dùng. Mỗi mục dưới đây có người đọc cụ thể (cột "Ai dùng"); thông tin không phục vụ bước nào thì không viết. Gộp flow, validation, trạng thái UI vào từng BR thay vì viết mục riêng.
+
+| Mục | Ai dùng |
+|---|---|
+| 1 Tóm tắt | Người dùng ở Gate 1 |
+| 2 Business Rules (`BR`) | gen-testcase (case chính, negative/boundary), reviewer, create-test-data, CCR |
+| 3 Impacted Areas (`IA`) + Knowledge gap | gen-testcase (regression), tag task Testlane, qa-prod-verify, CCR |
+| 4 Out of Scope | gen-testcase, reviewer (bỏ case ngoài scope) |
+| 5 Risks (`R`) | gen-testcase (security/perf/edge chỉ khi có `R`) |
+| 6 Environment Limits | gen-testcase (`env-blocked`) |
+| 7 Readiness | qa-issue-run (Gate 1 tự qua hay không) |
+| 8 BR cho CCR | qa-prod-verify P7, create-ccr |
+
+Self-resolved, Assumptions (`A`) và Blocking Questions (`Q`) **chỉ ghi ở `decisions.md`** (một nguồn duy nhất, Gate 1 và các bước sau đọc ở đó). Gọi trực tiếp thì in phần `decisions` ngay sau bản phân tích trong chat.
+
+Trả lời trong chat (markdown). Chỉ tạo file khi được gọi từ `qa-issue-run`. Mã ở cột đầu mỗi bảng (`BR1`, `IA1`, `R1`, `A1`, `Q1`) là bắt buộc, vì `scripts/qa/lint_cases.mjs` đọc mã theo đúng dạng `| BR1 |` để kiểm Scope ref của test case.
+
+### `analysis.md`
 
 ```
-## Requirement Analysis
+## Requirement Analysis — <KEY>
 
-### 1. Feature Summary
-Tóm tắt tính năng bằng ngôn ngữ dễ hiểu cho QA.
+### 1. Tóm tắt
+Tối đa 3 câu: thay đổi gì, cho ai, ở đâu.
 
-### 2. Confirmed Requirements
-Liệt kê chỉ những thông tin được nêu rõ ràng trong input.
-
-### 3. Business Rules
-Liệt kê các business rule mà QA có thể kiểm thử, **đánh mã `BR1`, `BR2`…** — test case sẽ truy về mã này. Mỗi BR ghi nguồn (AC, comment, knowledge).
-
-### 4. User Flow
-Mô tả flow chính và flow thay thế nếu có.
-
-### 5. Data / Validation Rules
-Field, trạng thái bắt buộc/không bắt buộc, giá trị min/max, định dạng, giá trị mặc định, thông báo lỗi.
-
-### 6. UI / UX Notes
-Trạng thái UI, layout, thông báo, empty state, loading state, disabled state, error state.
-
-### 7. Impacted Areas
-Module, trang, API, cài đặt, dữ liệu, flow hiện có, khu vực regression bị ảnh hưởng, **đánh mã `IA1`, `IA2`…**.
-**Mỗi IA ghi kèm `object_key/feature_key`** (ưu tiên key của knowledge, thiếu thì tạo key local). Tra `<knowledge>/_registry.json` (map từ khoá ticket qua `aliases`; một alias có ở nhiều object thì xét cả các object đó) và tên thư mục `<object>/features/`, vd `IA2 — checkout/apply-discount-code: giữ mã giảm giá khi đổi số lượng`. Chọn key **theo phạm vi, không theo tên gần giống**: `node scripts/qa/sync_objects.mjs --show <object>[/<feature>]` cho mục tiêu, capability, entry point của từng feature (knowledge) hoặc phạm vi đã ghi (local). Key có sẵn chỉ dùng khi phạm vi của nó **bao trọn** thay đổi của IA. Không xác định được key nào bao trọn → **tạo key mới chính xác**, không gán ép vào key gần đúng (gán sai làm regression chọn sai): feature mới (`--add-feature <object>/<feature>`) khi đúng entity nhưng chưa có chức năng đó; object mới (`--add-object`, kèm `--affects`) khi là entity khác hẳn. Key mới đặt theo **chức năng** (kebab-case; không mã ticket / fix / bug / misc), bắt buộc `--name`, `--scope "Thuộc: … Không thuộc: …"`, `--evidence <KEY>`; đọc cảnh báo key gần giống để không tạo trùng nghĩa. Danh sách key này là tag của task Testlane và là đầu vào chọn regression.
-Cuối mục ghi dòng **`Knowledge gap:`** liệt kê key không có trong knowledge (từ `context.md`, kèm key local vừa tạo), hoặc `không`. Bước CCR sau production dùng dòng này: các key đó vào CCR dạng `MỚI: <slug>` kèm tên và phạm vi, là đề xuất để context builder quyết.
-Đánh dấu mỗi mục: Confirmed / Assumption / Need Dev/PO confirmation. Chỉ liệt kê khu vực có **đường ảnh hưởng cụ thể** (dùng chung code/component/data với thay đổi) — không liệt kê khu vực "có thể liên quan" chung chung.
-
-### 7b. Out of Scope
-Những gì **không** test trong issue này: phần ticket/Dev ghi rõ out-of-scope, hành vi cũ không bị thay đổi chạm tới, lỗi có sẵn từ production không thuộc ticket, khu vực không có đường ảnh hưởng. Mỗi dòng kèm lý do/nguồn.
-Issue đã ghi rõ scope thì phần ngoài scope chỉ nêu ở đây, không tạo case, data hay regression cho nó, kể cả khi comment gợi ý test của Dev có nhắc tới.
-
-### 8. Risks
-Rủi ro QA/testing và rủi ro sản phẩm.
-
-### 9. Self-resolved
-Mỗi điểm đã tự trả lời: câu hỏi → câu trả lời → `Self-resolved (nguồn: …)`.
-
-### 10. Environment Limits
-Phần không test được trên môi trường QA (theo mục giới hạn môi trường của guide và `environment_differences` trong `context.md`): case-level (`env-blocked`) hay chỉ một vế, và lý do.
-
-### 11. Assumptions
-| Mã | Giả định | Căn cứ | Khu vực / case phụ thuộc |
+### 2. Business Rules
+| Mã | Rule (kiểm được) | Ràng buộc dữ liệu / trạng thái | Nguồn |
 |---|---|---|---|
-| A1 | … | … | … |
+| BR1 | … | required, min/max, format, mặc định, thông báo lỗi, trạng thái UI (nếu có) | AC #2 / comment Dev YYYY-MM-DD / qa-knowledge <kb_id> / A1 |
+Chỉ rule đã có nguồn ở bậc 1–2 của thang quyết định, hoặc dựa trên assumption (ghi mã `A` ở cột Nguồn). Flow chính/phụ viết vào rule nếu nó đổi kết quả; không chép lại mô tả ticket.
 
-### 12. Blocking Questions for PO/Dev
-| Mã | Câu hỏi (trả lời đúng/sai) | Đề xuất | Căn cứ | Ảnh hưởng nếu khác đề xuất |
-|---|---|---|---|---|
-| Q1 | … | … | … | … |
-Không có câu blocking thì ghi "Không có".
+### 3. Impacted Areas
+| Mã | object_key/feature_key | Đường ảnh hưởng | Trạng thái |
+|---|---|---|---|
+| IA1 | checkout/apply-discount-code | dùng chung … với thay đổi | Confirmed / Assumption (A2) / Cần PO/Dev xác nhận |
+Knowledge gap: <key không có trong knowledge, kèm key local vừa tạo> | không
 
-### 13. Suggested Test Focus
-Khu vực test QA nên tập trung. Security/Performance chỉ nêu khi mục Risks có rủi ro tương ứng.
+### 4. Out of Scope
+- <phần không test> — <lý do/nguồn>
 
-### 14. Readiness Score
-Ready / Partially Ready / Not Ready — kèm lý do. **Ready** = không còn câu blocking (assumption không blocking vẫn được).
+### 5. Risks
+| Mã | Rủi ro | Loại |
+|---|---|---|
+| R1 | … | regression / data / security / performance / concurrency / … |
 
-### 15. BR cho CCR
-Quyết định đã có người xác nhận (PO, Dev hoặc QA) mà knowledge chưa có hoặc đang ghi khác. Đây là chỗ duy nhất lưu quyết định mới, bước CCR lấy claim từ đây. Bỏ qua BR đã có trong mục "Dùng được làm expected" của `context.md`. Khi PO/Dev/QA trả lời câu hỏi blocking thì thêm vào bảng này.
+### 6. Environment Limits
+- <phần không test được trên môi trường QA> — case-level (`env-blocked`) hay một vế — <nguồn trong guide / context.md>
+Không có thì ghi "Không có".
+
+### 7. Readiness
+Ready / Partially Ready / Not Ready — lý do một câu. Q đang mở: Q1, Q2 | không.
+
+### 8. BR cho CCR
 | Mã BR | Statement | object/feature | Người xác nhận | Ngày nguồn | Trích nguyên văn | `kb_id` mâu thuẫn |
 |---|---|---|---|---|---|---|
-| BR1 | … | … | … | … | … | … |
-Trích đúng câu gốc, ngày là ngày comment hoặc ngày chốt (không phải ngày resolve ticket). Không có mục nào thì ghi "Không có".
+Không có thì ghi "Không có".
+```
+
+Quy tắc cho từng mục:
+- **Impacted Areas:** mỗi IA ghi kèm `object_key/feature_key` (ưu tiên key của knowledge, thiếu thì tạo key local). Tra `<knowledge>/_registry.json` (map từ khoá ticket qua `aliases`; một alias có ở nhiều object thì xét cả các object đó) và tên thư mục `<object>/features/`. Chọn key **theo phạm vi, không theo tên gần giống**: `node scripts/qa/sync_objects.mjs --show <object>[/<feature>]` cho mục tiêu, capability, entry point của từng feature (knowledge) hoặc phạm vi đã ghi (local). Key có sẵn chỉ dùng khi phạm vi của nó **bao trọn** thay đổi của IA. Không xác định được key nào bao trọn → **tạo key mới chính xác**, không gán ép vào key gần đúng (gán sai làm regression chọn sai): feature mới (`--add-feature <object>/<feature>`) khi đúng entity nhưng chưa có chức năng đó; object mới (`--add-object`, kèm `--affects`) khi là entity khác hẳn. Key mới đặt theo **chức năng** (kebab-case; không mã ticket / fix / bug / misc), bắt buộc `--name`, `--scope "Thuộc: … Không thuộc: …"`, `--evidence <KEY>`; đọc cảnh báo key gần giống để không tạo trùng nghĩa. Danh sách key này là tag của task Testlane và là đầu vào chọn regression. Chỉ liệt kê khu vực có **đường ảnh hưởng cụ thể** (dùng chung code/component/data với thay đổi), không liệt kê khu vực "có thể liên quan" chung chung. Dòng `Knowledge gap:` là đầu vào CCR sau production: các key đó vào CCR dạng `MỚI: <slug>`.
+- **Out of Scope:** phần ticket/Dev ghi rõ out-of-scope, hành vi cũ không bị thay đổi chạm tới, lỗi có sẵn từ production không thuộc ticket, khu vực không có đường ảnh hưởng. Issue đã ghi rõ scope thì phần ngoài scope chỉ nêu ở đây, không tạo case, data hay regression cho nó, kể cả khi comment gợi ý test của Dev có nhắc tới.
+- **Risks:** chỉ rủi ro có căn cứ trong ticket, knowledge (mục "Rủi ro" của `context.md`, item `KNOWN_DEFECT` cùng feature) hoặc đường ảnh hưởng ở IA. Security/performance chỉ khi có căn cứ thật, vì gen-testcase sinh case security/perf theo đúng mã `R` ở đây.
+- **BR cho CCR:** quyết định đã có người xác nhận (PO, Dev hoặc QA) mà knowledge chưa có hoặc đang ghi khác. Đây là chỗ duy nhất lưu quyết định mới, bước CCR lấy claim từ đây. Bỏ qua BR đã có trong mục "Dùng được làm expected" của `context.md`. Khi PO/Dev/QA trả lời câu hỏi blocking thì thêm vào bảng này. Trích đúng câu gốc, ngày là ngày comment hoặc ngày chốt (không phải ngày resolve ticket).
+
+### `decisions.md`
+
+```
+## Decisions — <KEY>
+
+### Self-resolved
+- <điểm thiếu> → <câu trả lời> — nguồn: <bậc> — <chỗ cụ thể>
+
+### Assumptions
+| Mã | Giả định | Căn cứ | Phụ thuộc (BR/IA) | Trả lời |
+|---|---|---|---|---|
+| A1 | … | … | BR2 | (trống tới khi có người phản hồi) |
+
+### Blocking Questions
+| Mã | Câu hỏi (trả lời đúng/sai) | Đề xuất | Căn cứ | Ảnh hưởng nếu khác đề xuất | Trả lời (ai, ngày) |
+|---|---|---|---|---|---|
+| Q1 | … | … | … | … | |
+Không có thì ghi "Không có".
 ```
 
 ## Tiêu chí đánh giá mức độ sẵn sàng (Readiness criteria)

@@ -1,0 +1,97 @@
+// Kiểm lint_cases.mjs trên runs/<KEY>/ giả.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lint_cases.mjs');
+const runs = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-cases-'));
+
+const ANALYSIS = `## Requirement Analysis — PROJ-1
+### 2. Business Rules
+| Mã | Rule | Ràng buộc | Nguồn |
+|---|---|---|---|
+| BR1 | Lưu tên | max 50 | AC #1 |
+| BR2 | Báo lỗi khi trống | required | AC #2 |
+### 3. Impacted Areas
+| Mã | key | Đường ảnh hưởng | Trạng thái |
+|---|---|---|---|
+| IA1 | profile/edit-name | dùng chung form | Confirmed |
+### 5. Risks
+| Mã | Rủi ro | Loại |
+|---|---|---|
+| R1 | XSS ở tên | security |
+`;
+const DECISIONS = `### Assumptions
+| Mã | Giả định | Căn cứ | Phụ thuộc | Trả lời |
+|---|---|---|---|---|
+| A1 | Tên được trim | … | BR1 | |
+### Blocking Questions
+Không có.
+`;
+const tc = (n, extra = {}) => ({ internalId: `TC-PROJ-${String(n).padStart(3, '0')}`, scenario: '[Happy] Save name', priority: 'High', steps: ['Nhập tên', 'Lưu'], expected: `Tên ${n} được lưu`, scopeRef: ['BR1'], source: 'AC #1', ...extra });
+const setup = (key, cases) => {
+  const d = path.join(runs, key);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'analysis.md'), ANALYSIS);
+  fs.writeFileSync(path.join(d, 'decisions.md'), DECISIONS);
+  fs.writeFileSync(path.join(d, 'testcases.draft.json'), JSON.stringify({ cases }));
+};
+const lint = key => {
+  const r = spawnSync('node', [SCRIPT, key, '--json'], { encoding: 'utf8', env: { ...process.env, QA_RUNS_DIR: runs } });
+  return { code: r.status, ...JSON.parse(r.stdout) };
+};
+
+test('lô hợp lệ: không lỗi, có bảng coverage', () => {
+  setup('PROJ-1', [
+    tc(1),
+    tc(2, { scenario: '[Validation] Empty name', expected: 'Lỗi "Required"', scopeRef: ['BR2'], source: 'AC #2' }),
+    tc(3, { scenario: '[Regression] Edit form', priority: 'Medium', scopeRef: ['IA1'], source: 'qa-knowledge KB-3' }),
+    tc(4, { scenario: '[Security] XSS in name', priority: 'Low', scopeRef: ['R1'], source: '', labels: ['expected-unconfirmed'] }),
+  ]);
+  const r = lint('PROJ-1');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.coverage.find(c => c.code === 'BR2').cases, ['TC-PROJ-002']);
+});
+
+test('bắt Scope ref lạ, mã A/Q không có, nguồn thiếu, nhãn lạ', () => {
+  setup('PROJ-2', [
+    tc(1, { internalId: 'TC-PROJ-001', scopeRef: ['BR9'] }),
+    tc(2, { source: '', labels: [] }),
+    tc(3, { source: 'A2', codes: ['A2'], labels: ['expected-unconfirmed'] }),
+    tc(4, { labels: ['maybe'] }),
+  ].map((c, i) => ({ ...c, internalId: `TC-PROJ-${String(i + 1).padStart(3, '0')}` })));
+  const r = lint('PROJ-2');
+  assert.equal(r.code, 1);
+  const all = r.errors.join('\n');
+  assert.match(all, /BR9 không có trong analysis/);
+  assert.match(all, /không có nguồn/);
+  assert.match(all, /A2 không có trong decisions/);
+  assert.match(all, /nhãn "maybe"/);
+});
+
+test('bắt sai thứ tự priority, sai số ID, env-blocked không ở cuối', () => {
+  setup('PROJ-3', [
+    tc(1, { priority: 'Medium' }),
+    tc(2, { priority: 'High', expected: 'khác' }),
+    tc(5, { labels: ['env-blocked'], expected: 'x' }),
+    tc(4, { priority: 'Low', expected: 'y' }),
+  ]);
+  const all = lint('PROJ-3').errors.join('\n');
+  assert.match(all, /sai thứ tự/);
+  assert.match(all, /ID phải là TC-PROJ-003/);
+  assert.match(all, /env-blocked phải xếp cuối/);
+});
+
+test('cảnh báo case trùng và BR/IA chưa có case, source dựa vào A mà thiếu codes', () => {
+  setup('PROJ-4', [tc(1, { expected: 'Lưu OK' }), tc(2, { expected: 'lưu ok', source: 'AC #1, A1' })]);
+  const r = lint('PROJ-4');
+  assert.match(r.warnings.join('\n'), /TC-PROJ-002: trùng với TC-PROJ-001/);
+  assert.match(r.warnings.join('\n'), /BR2: chưa có case/);
+  assert.match(r.warnings.join('\n'), /IA1: chưa có case/);
+  assert.match(r.errors.join('\n'), /source dựa vào A1 nhưng codes không có A1/);
+});

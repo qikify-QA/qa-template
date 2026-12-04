@@ -23,7 +23,7 @@ Khuôn: `references/ccr-template.md`, luôn dùng cho mọi product. Phần đ�
 ## Quy trình
 
 1. **Tìm repo đích:** `knowledge/products/<product>/` hoặc `products/<product>/`, phụ lục `contracts/ccr-product-appendix.md` hoặc `how-to-request/ccr-product-appendix.md`. Không tra được canon thì ghi rõ, không bịa. Báo đã dùng phụ lục nào.
-2. **Đọc input:** ticket người dùng chỉ định (đủ comment), bản phân tích (`runs/<KEY>/analysis.md` mục 15 nếu có), hoặc mô tả trực tiếp. Không tự quét Jira tìm thêm ticket. Tìm test case đã PASS đúng hành vi nếu có tool.
+2. **Đọc input:** ticket người dùng chỉ định (đủ comment), bản phân tích (`runs/<KEY>/analysis.md` mục "BR cho CCR" nếu có), hoặc mô tả trực tiếp. Không tự quét Jira tìm thêm ticket. Tìm test case đã PASS đúng hành vi nếu có tool.
 3. **Tra canon:** tìm `kb_id`, feature, `OQ-ID` liên quan trong repo đích. Đã có và giống hệt thì bỏ. Mọi nội dung đều đã có và không còn gì để ghi thì không tạo file, báo `not-needed` kèm danh sách `kb_id`. Khác thì ghi `SUPERSEDES` hoặc `CONTRADICTS` kèm `kb_id`. Khối C thì đối chiếu file hiện có, chỉ ghi phần khác, và tránh ghi thông tin đã có ở nơi khác.
 4. **Điền khối đang dùng.** Claim ID `CLAIM-01`, `CLAIM-02`… liên tục qua khối A, B, D.
 5. **Hỏi người dùng** những gì skill không tự biết: mức gấp, người xác nhận nếu nguồn không ghi, chỗ "không rõ". Args có `workflow` thì không hỏi: dùng giá trị workflow truyền vào, chỗ chưa biết ghi "không rõ", và nêu các lựa chọn này trong báo cáo.
