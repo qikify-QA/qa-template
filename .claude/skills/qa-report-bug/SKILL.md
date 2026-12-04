@@ -1,108 +1,108 @@
 ---
 name: qa-report-bug
-description: "Báo bug từ case failed của một issue: (A) hiện case lỗi cho QA ngay khi test xong và hỏi có tạo BUG trên Testlane không, tạo khi QA đồng ý; (B) khi QA yêu cầu, đăng comment bug lên issue Jira gốc và tag Dev, soạn trong chat trước, đăng khi QA đồng ý; (C) Dev báo đã fix thì tự đặt BUG Testlane sang Done. Nội dung mỗi bug chỉ gồm tên, precondition, steps, actual, expected (dẫn BR), ảnh evidence. Dùng khi có case failed sau execute, khi người dùng nói \"report bug\", \"tạo bug\", \"log bug lên Jira\", \"comment bug cho dev\", \"dev đã fix <KEY>/<BUG-id>\"."
+description: "Report bugs from an issue's failed cases: (A) right after a test run, show the failed cases to QA in chat and ask whether to create a Testlane BUG, creating only the ones QA picks; (B) when QA asks, post a bug comment on the original Jira issue tagging the Dev, drafted in chat first and posted only after QA approves; (C) when Dev reports a fix, set the Testlane BUG to Done without asking. Each bug holds only: title, precondition, steps, actual, expected (citing a BR), evidence images. Use after an execute run with failed cases, or when the user says \"report bug\", \"create bug\", \"tạo bug\", \"log bug to Jira\", \"comment bug for dev\", \"dev fixed <KEY>/<BUG-id>\", \"dev đã fix\"."
 ---
 
-# qa-report-bug — BUG trên Testlane, comment Jira, đóng bug khi Dev fix
+# qa-report-bug: Testlane BUG, Jira comment, close BUG when Dev fixes
 
-Luật chung: `.claude/qa-common.md`. Skill này là **chỗ duy nhất** tạo/đổi BUG trên Testlane và ghi lên Jira (chỉ thêm comment bug).
+Shared rules: `.claude/qa-common.md`. This skill is the **only** place that creates or changes a Testlane BUG and the only place that writes to Jira (adding a bug comment, nothing else). Talk to QA in the language they use; bug content follows "Bug content" below.
 
-| Việc | Khi nào | Cần QA đồng ý? |
+| Action | When | Needs QA approval? |
 |---|---|---|
-| A. Tạo BUG Testlane | Ngay khi một lượt execute kết thúc có case `failed` (qa-issue-run gọi, không đợi Gate 2 của issue khác) | Có: hỏi trong chat, tạo khi QA chọn |
-| B. Comment Jira + tag Dev | Khi QA yêu cầu | Có: soạn nháp, đăng khi QA nói "đăng" |
-| C. BUG → Done | Khi QA/Dev báo đã fix | **Không** hỏi lại |
+| A. Create Testlane BUG | As soon as an execute run ends with `failed` cases (called by qa-issue-run; don't wait for other issues or Gate 2) | Yes: ask in chat, create the ones QA picks |
+| B. Jira comment + tag Dev | When QA asks | Yes: draft first, post when QA says "post" / "đăng" |
+| C. BUG → Done | When QA reports that Dev fixed it | **No**, don't ask again |
 
-## 1. Lấy bug
+## 1. Collect bugs
 
-Input: issue key, có thể kèm danh sách case (`TC-…`). Đọc:
-- `runs/<KEY>/results.md` (mục failed), `testcases.draft.json` (preconditions, steps, expected, `scopeRef`, `source`), `testcases.json` (status thật), `analysis.md` (bảng BR), `evidence/<KEY>/`.
-- Thiếu file local thì đọc case trên Testlane (`list_test_cases` theo task) và `actualResult`.
+Input: issue key, optionally a list of cases (`TC-…`). Read:
+- `runs/<KEY>/results.md` (Failed section), `testcases.draft.json` (preconditions, steps, expected, `scopeRef`, `source`), `testcases.json` (real status), `analysis.md` (BR table), `evidence/<KEY>/`.
+- No local files: read the cases from Testlane (`list_test_cases` by task) and their `actualResult`.
 
-Chọn bug:
-- Chỉ case `failed`. Không lấy case `expected-unconfirmed` hay mang mã `Q` chưa trả lời (expected chưa có người xác nhận thì không log bug), trừ khi QA chỉ định rõ.
-- Nhiều case fail cùng một nguyên nhân quan sát được (cùng actual, cùng bước) → **một** bug.
-- Expected phải dẫn được về một `BR`. Case chỉ trỏ `IA`/`R` thì dẫn BR mà regression đó bảo vệ; không dẫn được BR nào → hỏi QA, không bịa.
+Picking bugs:
+- Only `failed` cases. Skip cases labelled `expected-unconfirmed` or carrying an unanswered `Q` code (no one has confirmed the expected, so no bug), unless QA names them explicitly.
+- Several cases failing from the same observed cause (same actual, same step) → **one** bug.
+- Expected must cite a `BR`. A case that only points to `IA`/`R` cites the BR that regression protects; if no BR fits, ask QA, don't invent one.
 
-## 2. Nội dung bug (dùng chung cho A và B)
+## 2. Bug content (shared by A and B)
 
-Viết bằng ngôn ngữ của test case (mặc định tiếng Anh), trừ khi QA yêu cầu khác. Mỗi bug **chỉ** có các phần sau (dòng `@<Dev>` chỉ dùng cho comment Jira), không thêm môi trường, mức độ, phân tích nguyên nhân, đề xuất fix, mã TC hay lời chào:
+Write in English unless QA asks otherwise. Each bug has **only** these parts (the `@<Dev>` line is for the Jira comment only). No environment, severity, root-cause analysis, fix suggestion, TC ids or greetings:
 
 ```
 @<Dev>
 
-**Bug 1: <tên ngắn: chỗ + triệu chứng>**
+**Bug 1: <short title: where + symptom>**
 Precondition:
-- <dữ liệu/trạng thái cụ thể: id, giá trị, cấu hình>
+- <concrete data/state: id, value, config>
 Steps:
-1. <hành động>
+1. <action>
 2. …
-Actual: <điều quan sát được, đúng con số/chuỗi/HTTP status>
-Expected (BR2): <hành vi đúng theo BR2>
-[ảnh: evidence/<KEY>/<file>.png]
+Actual: <what was observed, exact number/string/HTTP status>
+Expected (BR2): <correct behavior per BR2>
+[image: evidence/<KEY>/<file>.png]
 
 **Bug 2: …**
 ```
 
-Giọng văn để agent của Dev tái hiện được ngay:
-- Một hành động mỗi bước, theo đúng thứ tự, có giá trị nhập cụ thể. Không "kiểm tra", "xác minh".
-- Actual và Expected là câu ngắn, đối xứng nhau (cùng chủ thể, khác kết quả). Không "hiển thị sai", ghi cái sai là gì.
-- Precondition chỉ những gì cần để tái hiện. Không lặp lại ở Steps.
-- Ảnh: chỉ ảnh chứng minh Actual, tối đa 2 ảnh mỗi bug, đặt ngay sau bug đó. Không có ảnh thì bỏ dòng.
+Style, so the Dev's agent can reproduce right away:
+- One action per step, in order, with concrete input values. No "check" or "verify".
+- Actual and Expected are short, parallel sentences (same subject, different result). Not "displays incorrectly": say what is wrong.
+- Precondition holds only what is needed to reproduce. Don't repeat it in Steps.
+- Images: only ones that prove Actual, at most 2 per bug, placed right after that bug. No image → drop the line.
 
-**Dev được tag (chỉ B):** assignee của issue Jira (`getJiraIssue` → `assignee.accountId`). Không có assignee, hoặc QA muốn người khác → QA nêu tên/email, tra bằng `lookupJiraAccountId`. Không đoán account id; tra ra nhiều người thì hỏi QA chọn.
+**Dev to tag (B only):** the Jira issue assignee (`getJiraIssue` → `assignee.accountId`). No assignee, or QA wants someone else → QA gives a name/email, look it up with `lookupJiraAccountId`. Never guess an account id; several matches → ask QA to pick.
 
-## 3A. Tạo BUG trên Testlane
+## 3A. Create Testlane BUG
 
-Hiện cho QA trong chat, một tin cho mỗi lượt execute:
+Show QA in chat, one message per execute run:
 
 ```
-<KEY> — N case failed
-| Bug | Case | Actual (1 dòng) | Severity đề xuất | Ảnh |
-(nội dung đầy đủ từng bug theo mục 2 ngay dưới bảng)
-Tạo BUG trên Testlane cho bug nào? ("tạo hết", "tạo 1, 3", hoặc "không")
+<KEY>: N failed cases
+| Bug | Case | Actual (1 line) | Suggested severity | Image |
+(full content of each bug per section 2, right below the table)
+Create a Testlane BUG for which ones? ("all", "1, 3", or "none")
 ```
 
-Severity đề xuất theo priority của case (Critical/High → High, Medium → Medium, Low → Low; mất data, lộ data, chặn luồng chính → Critical). Không đứng chờ: các bước khác của issue vẫn chạy tiếp trong lúc QA chưa trả lời.
+Suggested severity follows case priority (Critical/High → High, Medium → Medium, Low → Low; data loss, data leak, or main flow blocked → Critical). Don't block: the issue's other steps keep running while QA hasn't answered.
 
-QA chọn bug nào thì với mỗi bug:
-1. `report_bug` với `testCaseId` = case failed đầu tiên của bug (Testlane id trong `testcases.json`), `title` = tên bug, `description` = HTML của mục 2 (không gồm dòng tag Dev), `severity`. **Không** truyền `reportTo` (không đăng Slack/Jira) trừ khi QA yêu cầu. Bug gộp nhiều case: các case còn lại chỉ ghi vào `bugs.json`, không tạo bug trùng.
-2. Ảnh: `add_bug_image` cho từng ảnh của bug đó.
-3. Ghi `runs/<KEY>/bugs.json` (`bugId`, `title`, `cases`, `br`, `evidence`, `status: "To Do"`) và `bugId` vào case trong `testcases.json`.
-4. Báo lại một dòng: bug id đã tạo.
+For each bug QA picks:
+1. `report_bug` with `testCaseId` = the bug's first failed case (Testlane id in `testcases.json`), `title` = bug title, `description` = HTML of section 2 (without the Dev tag line), `severity`. Do **not** pass `reportTo` (no Slack/Jira) unless QA asks. A bug covering several cases: record the other cases in `bugs.json` only, don't create duplicate bugs.
+2. Images: `add_bug_image` for each image of that bug.
+3. Write `runs/<KEY>/bugs.json` (`bugId`, `title`, `cases`, `br`, `evidence`, `status: "To Do"`) and the `bugId` on the case in `testcases.json`.
+4. Reply in one line: the bug ids created.
 
-## 3B. Comment Jira (khi QA yêu cầu)
+## 3B. Jira comment (when QA asks)
 
-Gửi bản nháp cho QA, kèm dòng cuối: `Đăng lên <KEY>, tag <tên Dev>? (sửa gì cứ nói, hoặc "đăng" để đăng)`. QA sửa → soạn lại đúng phần đó, gửi lại. **Không đăng khi chưa có câu đồng ý của QA cho đúng bản nháp đang hiện.** QA chỉ đồng ý một số bug → chỉ đăng các bug đó.
+Send QA the draft, ending with: `Post to <KEY>, tagging <Dev name>? (tell me what to change, or "post")`. QA edits → redo only that part and resend. **Never post without QA's approval of the exact draft currently shown.** QA approves only some bugs → post only those.
 
-### Đăng (sau khi QA đồng ý)
+### Posting (after QA approves)
 
-1. **Ảnh:** mỗi ảnh gọi `uploadAttachmentToJiraIssue` (qua `executeWrite`) **phase 1** với `filePath` tuyệt đối → chạy `uploadCommand` trả về trong shell → lấy `fileId` + collection. Không chạy phase 2 (ảnh sẽ nằm trong comment, không cần đính riêng).
-2. **Comment:** `addOrEditJiraIssueComment` với `contentFormat: "html"`, nội dung đúng bản QA đã duyệt:
+1. **Images:** for each image call `uploadAttachmentToJiraIssue` (via `executeWrite`) **phase 1** with an absolute `filePath` → run the returned `uploadCommand` in the shell → take `fileId` + collection. Skip phase 2 (the image lives in the comment, no separate attachment needed).
+2. **Comment:** `addOrEditJiraIssueComment` with `contentFormat: "html"`, exactly the approved draft:
    ```html
-   <p><span data-type="mention" data-user-id="<accountId>">@<Tên Dev></span></p>
-   <h3>Bug 1: <tên></h3>
+   <p><span data-type="mention" data-user-id="<accountId>">@<Dev name></span></p>
+   <h3>Bug 1: <title></h3>
    <p><strong>Precondition:</strong></p><ul><li>…</li></ul>
    <p><strong>Steps:</strong></p><ol start="1"><li>…</li></ol>
    <p><strong>Actual:</strong> …</p>
    <p><strong>Expected (BR2):</strong> …</p>
    <figure data-type="media-single" data-layout="center" data-width="60" data-width-type="percentage"><div data-type="media" data-media-type="file" data-id="<fileId>" data-collection="<collection>" data-alt="<file>.png"></div></figure>
    ```
-   Escape `<`, `>`, `&` trong nội dung. Mỗi ảnh nằm ngay sau bug của nó.
-3. Upload ảnh lỗi → vẫn đăng phần chữ chỉ khi QA đồng ý đăng không ảnh; không thì dừng và báo.
-4. Ghi vào `runs/<KEY>/bugs.json` của bug đó: `commentId`, `postedAt`, `dev`.
-5. Báo QA: link issue, comment id, số bug đã đăng.
+   Escape `<`, `>`, `&` in content. Each image sits right after its bug.
+3. Image upload fails → post the text only if QA agrees to post without images; otherwise stop and report.
+4. Add to that bug in `runs/<KEY>/bugs.json`: `commentId`, `postedAt`, `dev`.
+5. Tell QA: issue link, comment id, number of bugs posted.
 
-## 3C. Dev báo đã fix → BUG Done
+## 3C. Dev reports a fix → BUG Done
 
-QA (hoặc tin Dev QA dán vào) nói đã fix một bug (`BUG-…`), một issue (`<KEY>`), hoặc "đã fix hết": **không hỏi lại**.
-1. Xác định bug: theo id; theo key thì mọi bug trong `runs/<KEY>/bugs.json` chưa `Done` (không có file thì lấy `bugId` trên các case của task qua `list_test_cases`). Không xác định được bug nào thì hỏi đúng 1 câu.
-2. `update_bug` với `status: "Done"`, không đổi field khác. Bug đã có issue Jira (tạo với `reportTo: jira`) thì Jira giữ status: vẫn đặt, nhưng báo QA rằng webhook Jira có thể ghi đè.
-3. Cập nhật `bugs.json` (`status: "Done"`, `doneAt`).
-4. Báo một dòng: bug nào đã Done. Sau đó flow chạy lại các case của bug đó như lượt "chạy lại sau khi Dev fix" (`qa-issue-run`).
+QA (or a Dev message QA pastes) says a bug (`BUG-…`), an issue (`<KEY>`), or "all fixed" is fixed: **don't ask again**.
+1. Find the bugs: by id; by key, every bug in `runs/<KEY>/bugs.json` not yet `Done` (no file → take `bugId` from the task's cases via `list_test_cases`). Can't tell which bug → ask exactly one question.
+2. `update_bug` with `status: "Done"`, change no other field. A bug that already has a Jira issue (created with `reportTo: jira`) has its status owned by Jira: still set it, but tell QA the Jira webhook may overwrite it.
+3. Update `bugs.json` (`status: "Done"`, `doneAt`).
+4. Reply in one line: which bugs are Done. Then the flow re-runs that bug's cases as a "re-run after Dev fix" (`qa-issue-run`).
 
-## Ranh giới
+## Boundaries
 
-- Chỉ **thêm** comment mới. Không sửa description, field, status, label, assignee của issue; không tạo issue bug mới; không sửa comment của người khác. Sửa comment của chính mình chỉ khi QA yêu cầu, và vẫn cho QA xem trước.
-- `report_bug` chỉ sau khi QA chọn ở 3A. `update_bug` chỉ để đặt Done ở 3C (hoặc sửa khi QA yêu cầu). Không đổi status case bằng tay: `report_bug` tự đánh case failed.
-- Không đưa credential, token, dữ liệu khách hàng thật vào comment hay ảnh. Ảnh có thông tin nhạy cảm → báo QA trước khi upload.
+- Only **add** new comments. Don't change the issue's description, fields, status, labels or assignee; don't create new Jira bug issues; don't edit other people's comments. Edit your own comment only when QA asks, and show QA first.
+- `report_bug` only after QA picks in 3A. `update_bug` only to set Done in 3C (or edits QA asks for). Don't change case status by hand: `report_bug` marks the case failed itself.
+- No credentials, tokens or real customer data in comments or images. An image with sensitive info → tell QA before uploading.
