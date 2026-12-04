@@ -8,8 +8,8 @@ Bộ quy trình QA chạy bằng Claude Code, dùng được cho mọi product. 
 qa-issue-run <KEY>
   └─ qa-requirement-analysis   phân tích issue, lấy context từ qa-knowledge
        └─ Gate 1               gửi câu hỏi blocking một lần (issue Ready tự qua)
-            └─ gen-testcase    sinh nháp bám scope → lint → review 1 lần (qa-testcase-review) → tạo lên Testlane
-                 └─ create-test-data   dựng data, tạo Postman hoặc script API
+            └─ qa-gen-testcase    sinh nháp bám scope → lint → review 1 lần (qa-testcase-review) → tạo lên Testlane
+                 └─ qa-test-data   dựng data, tạo Postman hoặc script API
                       └─ qa-execute-testcase   preflight, chạy case, ghi status về Testlane
                            └─ Gate 2   báo cáo cuối và ảnh cần người xem
                                 └─ qa-prod-verify   sau deploy: verify production, gửi CCR, Done
@@ -69,7 +69,9 @@ Helper riêng của product đặt ở `scripts/qa/product/<product>.mjs`, xem [
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `.claude/skills/` | `qa-issue-run`, `qa-requirement-analysis`, `gen-testcase`, `create-test-data`, `create-ccr` |
+| `.claude/skills/` | `qa-issue-run`, `qa-requirement-analysis`, `qa-gen-testcase`, `qa-create-ccr` |
+| `.claude/qa-common.md` | Luật chung cho mọi skill/agent (knowledge, state, Testlane, Jira, credential, ghi mốc thời gian) |
+| `.claude/references/` | Phần chỉ đọc khi cần (vd data API cho `qa-test-data`) |
 | `.claude/agents/` | `qa-testcase-review`, `qa-execute-testcase`, `qa-test-data`, `qa-prod-verify` |
 | `.claude/testlane-status-sync.md` | Status task Testlane theo từng mốc |
 | `scripts/qa_runctl.py` | Giữ quyền tài nguyên dùng chung, nhật ký thay đổi tạm |

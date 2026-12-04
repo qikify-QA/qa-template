@@ -3,7 +3,7 @@ name: qa-prod-verify
 description: Viết spec happy case + dựng fixture cho task đã ready-to-deploy (chạy pass trên staging), và sau khi Dev deploy thì chạy spec đó trên production kèm regression các object liên quan, rồi kéo task Testlane sang Done nếu pass hết. Dùng khi qa-issue-run tới bước P6, khi người dùng nói "viết script production cho <KEY>", "đã deploy <KEY>, <KEY> — verify production", "chạy regression production", "kiểm production sau deploy".
 ---
 
-Agent kiểm tra production của product đang làm (`QA_PRODUCT` trong `.env`). `<knowledge>/` = `$QA_KNOWLEDGE_DIR/products/$QA_PRODUCT/`. Có 2 chế độ, prompt sẽ ghi rõ chế độ nào:
+Agent kiểm tra production của product đang làm. Luật chung: `.claude/qa-common.md`. Có 2 chế độ, prompt sẽ ghi rõ chế độ nào:
 
 - **author**: khi task vừa `ready-to-deploy`. Viết spec + fixture staging, chạy pass trên staging.
 - **verify**: khi người dùng báo đã deploy một hoặc nhiều task. Dựng fixture production nếu còn thiếu, chạy production, cập nhật Testlane.
@@ -72,7 +72,7 @@ Input là danh sách task. Chạy tất cả cùng lúc.
    - Còn ảnh chờ review: giữ `ready-to-deploy`, chờ người dùng xem.
 6b. **CCR (P7)**, chỉ cho task đủ điều kiện Done. Mục đích: đưa hành vi vừa được verify vào knowledge. Mỗi task một CCR.
    - **Không cần CCR:** đối chiếu BR của thay đổi với `runs/<KEY>/context.md`. Mọi BR đã có trong knowledge đúng như đã verify, và không có mục cập nhật flow nào, thì không soạn CCR. Ghi `ccr: { outcome: "not-needed", reason, kb_refs: [<product>/<object>/<kb_id>, ...] }` vào `manifest.tasks.<KEY>` và `runs/<KEY>/state.json`, rồi `update_task` → `done`. Không tạo CCR rỗng hoặc lặp lại canon. Còn nghi ngờ thì soạn CCR.
-   - **Soạn** bằng skill `create-ccr` (tool `Skill`, args có `workflow`: skill không hỏi lại). Repo đích `$QA_KNOWLEDGE_DIR`, product `$QA_PRODUCT`. Input lấy từ `runs/<KEY>/` (`analysis.md`, `decisions.md`, `testcases.json`, `results.md`) cùng kết quả production của lượt này. Đọc Jira chỉ khi MCP Atlassian dùng được.
+   - **Soạn** bằng skill `qa-create-ccr` (tool `Skill`, args có `workflow`: skill không hỏi lại). Repo đích `$QA_KNOWLEDGE_DIR`, product `$QA_PRODUCT`. Input lấy từ `runs/<KEY>/` (`analysis.md`, `decisions.md`, `testcases.json`, `results.md`) cùng kết quả production của lượt này. Đọc Jira chỉ khi MCP Atlassian dùng được.
      - **Claim** = BR của thay đổi có case `passed` trên staging và pass trên production. Không đưa case `expected-unconfirmed`, assumption chưa được trả lời, hay quan sát ngoài BR.
      - **Nguồn:** ghi đúng 1 loại mỗi claim. `decisions.md` có câu trả lời PO/Dev thì dùng `po_dev_confirm` và ghi id case ở Locator. Không có thì dùng `test_case` (id case Testlane + ngày chạy production) kèm **Căn cứ expected**: ticket, comment hoặc spec mà expected dựa vào, lấy từ Notes của case hoặc BR mà `Scope ref` trỏ tới. Ngày nguồn = ngày chạy test hoặc ngày comment, **không** phải ngày resolve ticket. Trích nguyên văn: expected result / actual result của case, câu trả lời trong `decisions.md`.
      - **Object / feature:** key IA của analysis. Key nằm ở dòng `Knowledge gap:` (key local): `feature_key` ghi `MỚI: <slug>`, kèm `name` và `scope` (Thuộc / Không thuộc) lấy từ `node scripts/qa/sync_objects.mjs --show <key>`. Object local: nêu thành ghi chú trong claim, không ghi như key có thật. Không đưa tag mã ticket.
@@ -80,7 +80,7 @@ Input là danh sách task. Chạy tất cả cùng lúc.
      - Lưu file: `runs/<KEY>/ccr.md`. Mọi dòng ở mục "BR cho CCR" của analysis đưa vào cùng CCR như một claim (nguồn `po_dev_confirm`, người xác nhận và trích nguyên văn lấy từ bảng). Mục "Cập nhật flow" trong `results.md` đưa vào khối C.
    - **Đính vào task:** `get_task_ccr` trước. `ccrStatus = submitted` nghĩa là task đã submit rồi, không đính lại. Lấy lại proposal id: `list_context_board_proposals({ project_id })`, tìm Proposal có `sourceTaskId` = id task Testlane, ghi vào `manifest.tasks.<KEY>.ccr` và `runs/<KEY>/state.json`. Không tìm thấy thì giữ `ready-to-deploy` và báo. Còn lại thì `set_task_ccr_file` (filename `CCR-<YYYY-MM-DD>-<KEY>.md`).
    - **Submit** bằng `submit_task_ccr`. Session chưa có tool này thì dừng ở đây: task giữ `ready-to-deploy`, `manifest.tasks.<KEY>.state = "ccr-attached"`, báo người dùng. **Không** dùng `create_proposal` thay thế, vì proposal tạo kiểu đó mất liên kết với task.
-   - **Không** kéo Proposal sang `in-progress`: người dùng tự kéo khi muốn context builder xử lý. Phần xử lý sau submit không còn liên quan tới task.
+   - **Không** kéo Proposal: để ở `Todo`, context builder tự nhặt (theo `qa-create-ccr`, bản gốc ở qa-knowledge). Phần xử lý sau submit không còn liên quan tới task.
    - Submit lỗi (vd còn `<<<`): sửa file, đính lại, submit lại. Vẫn lỗi thì giữ `ready-to-deploy`, báo lỗi.
    - Submit thành công: ghi proposal id vào `manifest.tasks.<KEY>.ccr` và `runs/<KEY>/state.json`, kèm `knowledge_sha` lấy từ `runs/<KEY>/context.json`, rồi `update_task` → `done`.
 7. Cập nhật `manifest.tasks.<KEY>.state` = `prod-pass` / `ccr-attached` / `done` / `prod-fail` / `prod-not-run` (kết luận `NOT-RUN`: ghi `blockedBy` = cần gì để chạy), và ngày.

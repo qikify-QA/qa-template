@@ -20,9 +20,9 @@ Người dùng giao lẻ từng bước thì vẫn gọi skill/agent tương ứ
 | `<knowledge>/_flows/troubleshooting.md` | Cách gỡ block đã gặp |
 | `<knowledge>/_flows/` | Cách thao tác, đọc `README.md` rồi đúng file theo chủ đề |
 | `scripts/qa_runctl.py` (gọi tắt `R`) | Nhật ký lượt chạy, giữ quyền tài nguyên dùng chung |
-| Skill `qa-requirement-analysis`, `gen-testcase`, `create-test-data`; agent `qa-testcase-review`, `qa-test-data`, `qa-execute-testcase`, `qa-prod-verify` | Từng bước — skill này chỉ điều phối |
+| Skill `qa-requirement-analysis`, `qa-gen-testcase`; agent `qa-testcase-review`, `qa-test-data`, `qa-execute-testcase`, `qa-prod-verify` | Từng bước — skill này chỉ điều phối |
 
-`<knowledge>/` là `$QA_KNOWLEDGE_DIR/products/$QA_PRODUCT/`. Product chưa có guide/flow: ghi nhận thiếu, dùng Jira + KB + khám phá thực tế, đề xuất bổ sung qua CCR khối C, không dừng quy trình.
+Luật chung cho mọi bước (knowledge, state một chế độ, Testlane, Jira, credential, ghi mốc thời gian): `.claude/qa-common.md`.
 
 ## State: `runs/<KEY>/`
 
@@ -30,11 +30,11 @@ Người dùng giao lẻ từng bước thì vẫn gọi skill/agent tương ứ
 |---|---|---|
 | `state.json` | skill này | `{"key", "title", "phase", "gate1": "auto-pass|waiting|answered", "server", "runId", "testlane": {"taskId", "taskStatus", "synced"}, "updated"}` |
 | `analysis.md` | qa-requirement-analysis | Bản Requirement Analysis: BR, IA, Out of Scope, R, Environment Limits, Readiness, BR cho CCR |
-| `decisions.md` | qa-requirement-analysis, gen-testcase, skill này | Nguồn duy nhất của Self-resolved và bảng `Q`/`A`: câu hỏi, đề xuất, **câu trả lời** (ai, ngày), case bị ảnh hưởng, đã áp chưa |
-| `testcases.draft.json` | gen-testcase | Lô nháp, qua `lint_cases.mjs` + một lần review trước khi lên Testlane |
+| `decisions.md` | qa-requirement-analysis, qa-gen-testcase, skill này | Nguồn duy nhất của Self-resolved và bảng `Q`/`A`: câu hỏi, đề xuất, **câu trả lời** (ai, ngày), case bị ảnh hưởng, đã áp chưa |
+| `testcases.draft.json` | qa-gen-testcase | Lô nháp, qua `lint_cases.mjs` + một lần review trước khi lên Testlane |
 | `review.json` | agent qa-testcase-review | Thay đổi đã áp + câu hỏi chuyển thành `A`/`Q` |
-| `testcases.json` | gen-testcase | Task Testlane + mapping case, nhãn, mã `A`/`Q` |
-| `data.json` | qa-test-data, create-test-data | ID data đã dựng, case phục vụ, phần blocked |
+| `testcases.json` | qa-gen-testcase | Task Testlane + mapping case, nhãn, mã `A`/`Q` |
+| `data.json` | qa-test-data | ID data đã dựng, case phục vụ, phần blocked |
 | `ledger.md` | qa-test-data | Ledger data của issue |
 | `context.md` | `node scripts/qa/kb_context.mjs` (gọi trong qa-requirement-analysis) | Knowledge của các key IA: oracle / cần xác nhận / quan sát / gap |
 | `context.json` | `kb_context.mjs` | Full SHA của snapshot, key, kết quả pull |
@@ -84,7 +84,7 @@ Mỗi bước ghi `start` ngay trước khi bắt đầu và `end` ngay khi xong
 Gọi skill `qa-requirement-analysis` (tool `Skill`, args: `<KEY> — gọi từ qa-issue-run`). Skill đó áp **thang quyết định** (ticket/comment → knowledge `CONFIRMED_EXPECTED` → probe staging/production read-only → tính năng tương tự), ghi `analysis.md` + `decisions.md`, không hỏi giữa chừng. `phase = analyzed`.
 
 ### P2 — Sinh test case
-Gọi skill `gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs/<KEY>/analysis.md`). Mỗi case truy về một mục scope (`BR`/`IA`/`R`) của bản phân tích, có `source` cho expected, không case ngoài scope, không trần số lượng; nhãn `expected-unconfirmed` / `env-blocked`; mã `A`/`Q`. Skill đó tự chạy nháp → `lint_cases.mjs` (`phase = cases-drafted`) → agent `qa-testcase-review` **đúng một lần** (`phase = cases-reviewed`) → tạo lên Testlane, ghi `testcases.json` (`phase = cases-created`). Câu hỏi của reviewer đã thành `A`/`Q` trong `decisions.md`, đi chung Gate 1; không có vòng review thứ hai.
+Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs/<KEY>/analysis.md`). Mỗi case truy về một mục scope (`BR`/`IA`/`R`) của bản phân tích, có `source` cho expected, không case ngoài scope, không trần số lượng; nhãn `expected-unconfirmed` / `env-blocked`; mã `A`/`Q`. Skill đó tự chạy nháp → `lint_cases.mjs` (`phase = cases-drafted`) → agent `qa-testcase-review` **đúng một lần** (`phase = cases-reviewed`) → tạo lên Testlane, ghi `testcases.json` (`phase = cases-created`). Câu hỏi của reviewer đã thành `A`/`Q` trong `decisions.md`, đi chung Gate 1; không có vòng review thứ hai.
 
 ### Gate 1 — một lần duy nhất
 - **Tự qua** khi `Readiness = Ready` và không có câu blocking: ghi `decisions.md` "Gate 1: auto-pass (Ready)", `gate1 = auto-pass`, đi tiếp không báo.
@@ -98,11 +98,11 @@ Gọi skill `gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs
   | Mã | Giả định | Case dựa vào |
   ```
   `gate1 = waiting`. Mọi case còn lại đều mang mã `Q` → task `waiting-for-dev`; còn case chạy được thì giữ `in-progress`. **Không đứng chờ:** case **không** mang mã `Q` nào đi tiếp P3–P5 bình thường; chỉ case mang mã `Q` chưa trả lời bị giữ lại.
-- **Khi người dùng trả lời** (có thể vào bất kỳ lúc nào): ghi câu trả lời vào `decisions.md`; đáp án khớp đề xuất → bỏ giữ; khác → gọi `gen-testcase` sửa **đúng** các case mang mã đó (update/skipped/thêm lẻ), rồi dựng data + execute bổ sung chỉ cho các case đó. Người dùng phản đối một assumption → xử lý y như câu `Q` sai đề xuất.
+- **Khi người dùng trả lời** (có thể vào bất kỳ lúc nào): ghi câu trả lời vào `decisions.md`; đáp án khớp đề xuất → bỏ giữ; khác → gọi `qa-gen-testcase` sửa **đúng** các case mang mã đó (update/skipped/thêm lẻ), rồi dựng data + execute bổ sung chỉ cho các case đó. Người dùng phản đối một assumption → xử lý y như câu `Q` sai đề xuất.
 - Không có câu trả lời tới lúc Gate 2 → các case đó để `not-run`, liệt kê ở Gate 2.
 
 ### P3 — Dựng data
-Gọi skill `create-test-data` (args: `<KEY> — gọi từ qa-issue-run`). Không duyệt Data Plan lại (Gate 1 đã qua), trừ khi plan cần sửa tài nguyên dùng chung đang bị lượt khác giữ. Ghi `data.json` + `ledger.md`. `phase = data-ready`.
+Gọi agent `qa-test-data` (prompt: `<KEY>`, `runs/<KEY>/`, title issue nguyên văn, server Playwright + run-id khi chạy song song). Không duyệt Data Plan lại (Gate 1 đã qua), trừ khi plan cần sửa tài nguyên dùng chung đang bị lượt khác giữ. Ghi `data.json` + `ledger.md`. `phase = data-ready`.
 
 ### P4 — Preflight (gom một lần cho mọi issue)
 Gọi agent `qa-execute-testcase` ở **chế độ preflight** cho từng issue (prompt: "CHỈ chạy mục 0 Preflight + mục 2, không chạy case, trả danh sách việc cần người dùng"). Gom kết quả mọi issue → **một** tin cho người dùng nếu có việc cần làm (login/2FA, đổi config môi trường, xác nhận bản đã deploy). Issue nào không cần gì thì vào P5 ngay; issue còn chờ việc thì chỉ case phụ thuộc chờ.
@@ -120,7 +120,7 @@ Agent ghi `results.md`, đối chiếu status case với Testlane và đặt sta
 Task kết thúc execute ở `ready-to-deploy` (sau Gate 2 nếu có review render) → gọi agent `qa-prod-verify` chế độ **author** (prompt: key, `runs/<KEY>/`). Agent chọn happy case, viết spec theo object, dựng fixture, chạy pass trên staging. `phase = prod-ready`. Task `waiting-for-dev` thì chưa làm P6 — làm khi chạy lại và đạt `ready-to-deploy`.
 
 ### Sau deploy — verify production (người dùng gọi trong chat)
-Người dùng báo "đã deploy PROJ-123, PROJ-124" → gọi `qa-prod-verify` chế độ **verify** với **cả danh sách** một lần (runner gộp spec, bỏ trùng, chạy song song). Pass hết → agent soạn CCR, đính vào task, submit (P7), rồi mới đặt `done`; chưa submit được thì task giữ `ready-to-deploy`. Còn fail → `waiting-for-dev`. Proposal để ở `Todo`, người dùng tự kéo sang `In Progress`. Task chưa có P6 → làm P6 trước (author) rồi verify. `phase = prod-verified` / `ccr-attached` / `prod-failed` / `prod-not-run` (chưa kết luận: thiếu fixture/session — task giữ `ready-to-deploy`).
+Người dùng báo "đã deploy PROJ-123, PROJ-124" → gọi `qa-prod-verify` chế độ **verify** với **cả danh sách** một lần (runner gộp spec, bỏ trùng, chạy song song). Pass hết → agent soạn CCR, đính vào task, submit (P7), rồi mới đặt `done`; chưa submit được thì task giữ `ready-to-deploy`. Còn fail → `waiting-for-dev`. Proposal để ở `Todo`, context builder tự nhặt. Task chưa có P6 → làm P6 trước (author) rồi verify. `phase = prod-verified` / `ccr-attached` / `prod-failed` / `prod-not-run` (chưa kết luận: thiếu fixture/session — task giữ `ready-to-deploy`).
 
 ### Gate 2 — báo cáo cuối
 Đầu báo cáo mỗi issue có dòng `Testlane: N case khớp, M ghi bù, K giữ theo người dùng; task <id> → <status>`. Người dùng trả lời review render / quyết định case → cập nhật case đó rồi tính lại status task.
@@ -144,7 +144,7 @@ Báo cáo đầy đủ từng issue ở `runs/<KEY>/results.md` — Gate 2 chỉ
 - Lệnh `R`: `start` (in `pending` tồn đọng), `acquire` (write: một lượt; read: lượt chỉ đọc nhưng phụ thuộc setting; hai chế độ loại trừ nhau), `change` (ghi trước khi đổi), `restored`, `release` (kèm giá trị đã trả + cách verify), `keep`, `finish` (giữ lại / đã khôi phục / chưa khôi phục được). Khôi phục thất bại thì giữ lock, chỉ chặn các lượt phụ thuộc tài nguyên đó. `takeover` từ chối nếu lượt cũ vẫn `running`, trừ khi có `--confirm-interrupted` kèm `--actual` (giá trị thực tế đã kiểm).
 - Gặp block đã có trong `<knowledge>/_flows/troubleshooting.md` và bài học còn đúng → agent tự phục hồi, ghi nguồn + bằng chứng, không hỏi lại người dùng. Thất bại thì đánh dấu cần kiểm tra lại, thử tối đa 2 phương án. Bài học mới đề xuất qua CCR khối C; bài học đụng business rule, mở rộng quyền hoặc đổi tiêu chí Pass để `chờ xác nhận`.
 - Dùng throttle/route để giả lỗi mạng: phải chứng minh sản phẩm đi vào nhánh xử lý lỗi, và gỡ ngay sau case.
-- Analysis và gen-testcase chạy tuần tự trong skill này; chỉ P3/P5 chạy nền song song (`Agent`, `run_in_background`).
+- Analysis và qa-gen-testcase chạy tuần tự trong skill này; chỉ P3/P5 chạy nền song song (`Agent`, `run_in_background`).
 - Phiên login hết hạn (agent báo bị đẩy về login) → nhờ người dùng login lại, restart Claude Code nếu server cần nạp lại; trong lúc đó dồn issue sang server `playwright`.
 
 ## Ranh giới

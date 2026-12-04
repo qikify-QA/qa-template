@@ -1,4 +1,4 @@
-# Security, AI và Performance — checklist cho gen-testcase
+# Security, AI và Performance — checklist cho qa-gen-testcase
 
 Chỉ đọc file này khi analysis có mã `R` loại security / performance / AI, hoặc issue thuộc nhóm đó. Mỗi case sinh từ đây phải có Scope ref là mã `R` tương ứng.
 

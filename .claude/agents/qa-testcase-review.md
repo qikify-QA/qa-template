@@ -1,6 +1,6 @@
 ---
 name: qa-testcase-review
-description: Review một lô test case NHÁP (runs/<KEY>/testcases.draft.json) đúng một lần trước khi tạo lên Testlane, với ngữ cảnh mới, không phải người viết tự review. Chỉ báo lỗi làm sai kết luận test (expected không có nguồn hoặc sai nguồn, thiếu điều kiện của BR, case ngoài scope, trùng, nhãn sai, step không chạy được), trả danh sách sửa dạng có cấu trúc. Dùng khi gen-testcase tới bước review, hoặc người dùng nói "review test case nháp của <KEY>". Không sửa Testlane, không review style.
+description: Review một lô test case NHÁP (runs/<KEY>/testcases.draft.json) đúng một lần trước khi tạo lên Testlane, với ngữ cảnh mới, không phải người viết tự review. Chỉ báo lỗi làm sai kết luận test (expected không có nguồn hoặc sai nguồn, thiếu điều kiện của BR, case ngoài scope, trùng, nhãn sai, step không chạy được), trả danh sách sửa dạng có cấu trúc. Dùng khi qa-gen-testcase tới bước review, hoặc người dùng nói "review test case nháp của <KEY>". Không sửa Testlane, không review style.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -30,7 +30,7 @@ Không đọc skill, Jira, Testlane. Lỗi cấu trúc (thiếu field, mã khôn
 
 ## Khi không chắc
 
-Không chắc một expected có đúng không, và analysis/context không đủ để quyết → **không** đòi sửa lại case. Ghi vào `questions` dưới dạng một câu đúng/sai kèm đề xuất; gen-testcase sẽ đưa nó thành mã `A` hoặc `Q` lên Gate 1. Đây là cách bỏ vòng review thứ hai: điểm còn tranh cãi đi tới người có thẩm quyền, không quay lại reviewer.
+Không chắc một expected có đúng không, và analysis/context không đủ để quyết → **không** đòi sửa lại case. Ghi vào `questions` dưới dạng một câu đúng/sai kèm đề xuất; qa-gen-testcase sẽ đưa nó thành mã `A` hoặc `Q` lên Gate 1. Đây là cách bỏ vòng review thứ hai: điểm còn tranh cãi đi tới người có thẩm quyền, không quay lại reviewer.
 
 ## Kết quả
 

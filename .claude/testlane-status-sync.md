@@ -1,6 +1,6 @@
 # Đồng bộ status với Testlane
 
-Nguồn duy nhất cho việc cập nhật status **task** và **test case** trên Testlane khi chạy một issue. Dùng bởi `qa-issue-run`, `gen-testcase`, agent `qa-execute-testcase`, `qa-prod-verify` (kể cả khi agent được gọi lẻ, không qua `qa-issue-run`).
+Nguồn duy nhất cho việc cập nhật status **task** và **test case** trên Testlane khi chạy một issue. Dùng bởi `qa-issue-run`, `qa-gen-testcase`, agent `qa-execute-testcase`, `qa-prod-verify` (kể cả khi agent được gọi lẻ, không qua `qa-issue-run`).
 
 Mục tiêu: nhìn Testlane là biết issue đang ở đâu, không cần đọc `runs/<KEY>/`.
 
@@ -14,7 +14,7 @@ Mục tiêu: nhìn Testlane là biết issue đang ở đâu, không cần đọ
 
 | Mốc | Status task | Ai đặt |
 |---|---|---|
-| Tạo task (P2) hoặc bắt đầu làm một task đang `todo` | `in-progress` | gen-testcase / qa-issue-run P0 |
+| Tạo task (P2) hoặc bắt đầu làm một task đang `todo` | `in-progress` | qa-gen-testcase / qa-issue-run P0 |
 | Gate 1 đang chờ câu `Q`, nhưng vẫn còn case chạy được | giữ `in-progress` | — |
 | Gate 1 đang chờ, và **mọi** case còn lại đều phụ thuộc câu `Q` | `waiting-for-dev` | qa-issue-run |
 | Bắt đầu execute, hoặc chạy lại sau khi Dev fix / PO trả lời | `in-progress` | qa-execute-testcase |

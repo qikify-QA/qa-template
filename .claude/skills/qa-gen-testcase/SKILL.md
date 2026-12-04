@@ -1,5 +1,5 @@
 ---
-name: gen-testcase
+name: qa-gen-testcase
 description: "Sinh test case bám scope (mỗi case truy về một business rule / impacted area / rủi ro trong bản phân tích, không case ngoài scope; gắn nhãn expected-unconfirmed / env-blocked và mã assumption) từ bản Requirement Analysis, mô tả tính năng, user story, hoặc checklist kiểm thử và tạo thẳng lên Testlane (Project → Task → Test Case; task lấy đúng title issue Jira gốc kèm key), map đúng các field. Dùng skill này bất cứ khi nào người dùng nhắc đến \"tạo test case\", \"viết test cho [tính năng]\", \"test plan\", \"kiểm thử [module]\", hoặc cần bao phủ một flow của product đang làm. Luôn dùng skill này khi đầu vào là Jira issue, mô tả tính năng, hoặc yêu cầu kiểm thử — dù người dùng không nói rõ \"test case\"."
 ---
 
@@ -12,11 +12,11 @@ Nhiệm vụ của bạn là tạo ra các test case thủ công chất lượng
 
 Sinh test case **bám đúng scope** của bản phân tích, rồi **tạo thẳng lên Testlane**. Không có trần số lượng: số case do số mục trong scope quyết định. Nhưng **mỗi case phải truy được về một mục scope** (`BR`, `IA`, hoặc rủi ro trong Risks); case không truy được là case lan man → không sinh. Testlane không xoá được case nên case ngoài scope là nợ.
 
-Đích duy nhất là Testlane, project `TESTLANE_PROJECT_ID`. Kết quả cuối cùng là **task + các test case** trên Testlane. Ngoại lệ duy nhất về file: khi được gọi từ `qa-issue-run`, ghi `runs/<KEY>/testcases.json` (xem cuối file).
+Đích duy nhất là Testlane, project `TESTLANE_PROJECT_ID`. Kết quả cuối cùng là **task + các test case** trên Testlane. File local: `runs/<KEY>/testcases.draft.json` và `testcases.json` (xem cuối file), ghi cả khi gọi lẻ.
 
 ## Thông tin cần thu thập
 
-Input chính là **bản Requirement Analysis**: `runs/<KEY>/analysis.md` (BR, IA, Out of Scope, R, Environment Limits) + `runs/<KEY>/decisions.md` (A, Q). Gọi trực tiếp không qua `qa-issue-run` thì vẫn ghi bản phân tích trong chat vào hai file đó trước (cần cho lint và review).
+Input chính là **bản Requirement Analysis**: `runs/<KEY>/analysis.md` (BR, IA, Out of Scope, R, Environment Limits) + `runs/<KEY>/decisions.md` (A, Q). Bản phân tích chỉ có trong chat (không có file) thì ghi vào hai file đó trước, vì lint và review đọc file.
 
 Chưa có bản phân tích mà chỉ có Jira issue → đọc issue và tự xác định phạm vi; chỉ hỏi (tối đa 1 câu) khi không xác định được **module/tính năng** cần test. Không hỏi "phạm vi happy path hay negative" — phạm vi do business rule và rủi ro quyết định.
 
@@ -215,7 +215,7 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
 ### Sau khi tạo xong
 
 - Báo cho user: task id + title vừa tạo trên Testlane, bảng Scope ref → case (output của lint), số thay đổi reviewer đã áp, **số lượng test case** (kèm khoảng ID Testlane tự sinh), số case `expected-unconfirmed` / `env-blocked`, và mã `A`/`Q` nào đang treo case nào.
-- **Khi gọi từ `qa-issue-run`:** ghi `runs/<KEY>/testcases.json`:
+- Ghi `runs/<KEY>/testcases.json`:
   ```json
   {"taskId": "...", "taskTitle": "[KEY] ...", "cases": [
     {"internalId": "TC-PROJ-001", "testlaneId": "TC-PROJ-1234", "title": "...", "priority": "High",
@@ -227,14 +227,6 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
 
 ---
 
-## Ghi chú môi trường (một lần)
+## Ghi chú môi trường
 
-- Skill này chỉ cần các tool `mcp__testlane__*` (đã kết nối sẵn qua MCP).
-- **Không đọc context trên Testlane** (`get_project_context`, `get_project_context_file`, `search_knowledge`). Context lấy từ `runs/<KEY>/context.md` (knowledge của product). Context project trên Testlane có thể rất lớn và không phải nguồn xác nhận cho case đang test — dựa vào input/Jira issue/Requirement Analysis đã có trong hội thoại là đủ.
-- Nếu deferred, load tool trước khi gọi: `mcp__testlane__list_projects`, `list_tasks`, `create_task`, `create_test_cases`, `create_test_case`.
-- `list_tasks` trên project nhiều task có thể vượt giới hạn output — kết quả được lưu ra file, đọc bằng `jq`/python thay vì đọc thẳng.
-- User phải là member của project Testlane đích (`TESTLANE_PROJECT_ID`) — nếu chưa, `list_projects` sẽ cho thấy `isMember:false` và các tool write sẽ bị reject.
-
-## Ghi mốc thời gian
-
-Biết issue key: `python3 scripts/issue_timing.py start <KEY> testcase` trước khi bắt đầu, `... end <KEY> testcase` khi xong. Gọi từ `qa-issue-run` thì skill điều phối đã ghi, không ghi trùng.
+Luật chung (Testlane project, không đọc context Testlane, `list_tasks` lớn, ghi mốc thời gian): `.claude/qa-common.md`. Tool cần load nếu deferred: `mcp__testlane__list_projects`, `list_tasks`, `create_task`, `create_test_cases`, `create_test_case`, `update_test_case`.
