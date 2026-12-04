@@ -87,6 +87,10 @@ Helper riêng của product đặt ở `scripts/qa/product/<product>.mjs`, xem [
 
 Không commit: `.env`, `.mcp.json`, `runs/`, `evidence/`, `test-data/`, `.claude/test-data-catalog.md`.
 
+## Tự học
+
+Lỗi phân tích hay test case bị lint, reviewer hoặc QA bắt, và cách gỡ block chưa có trong troubleshooting, được ghi vào sổ bài học (`scripts/qa/lessons.mjs`). Lượt sau đọc lại phần khớp với object đang làm. Bài học của product đi vào qa-knowledge qua CCR khối C; bài học về cách làm lặp từ 2 lần thì Gate 2 đề xuất sửa skill. Bài học đụng business rule chờ người dùng xác nhận.
+
 ## Nguyên tắc
 
 - Kiến thức product chỉ lấy từ `qa-knowledge`, không tạo rule local.

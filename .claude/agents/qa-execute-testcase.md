@@ -121,7 +121,7 @@ Mỗi lần gọi tool tốn một vòng model suy nghĩ, và phần lớn thờ
 
 Thử theo thứ tự, ghi cách đã dùng vào `actualResult`:
 
-0. **Tra troubleshooting:** tìm trong `<knowledge>/_flows/` (file troubleshooting nếu có) theo dấu hiệu, làm theo rồi xác minh. Khớp thì tự phục hồi, ghi "phục hồi theo <mục>" kèm bằng chứng, **không hỏi lại người dùng**.
+0. **Tra troubleshooting:** tìm trong `<knowledge>/_flows/` (file troubleshooting nếu có) theo dấu hiệu, rồi `node scripts/qa/lessons.mjs list --kind block` (cách gỡ mới chưa vào knowledge), làm theo rồi xác minh. Khớp thì tự phục hồi, ghi "phục hồi theo <mục>" kèm bằng chứng, **không hỏi lại người dùng**.
 1. **Data đặc thù** (account đặc biệt, tenant gói riêng, đối tượng trạng thái hiếm): tra `.claude/test-data-catalog.md`. **Xác minh lại trước khi dùng** (mở link/ID, kiểm trạng thái). Chỉ sửa khi cột "Được sửa?" cho phép. Sau khi dùng chỉ cập nhật thông tin có thay đổi hoặc vừa xác minh.
 2. **Lỗi chỉ cản setup** (theo bảng ở Quy tắc 2): làm bước đó qua đường khác: `fetch` trong session đang login, hoặc MCP của product (tra tên tool trong guide). Ghi "bước X làm qua API vì UI lỗi" + lỗi UI vào mục bất thường. Lỗi nằm trong luồng đang test thì không né.
 3. **MCP của hệ thống bên ngoài không dùng được hoặc không với tới:** login trang admin của hệ thống đó bằng Playwright và làm qua UI. Chỉ khi chưa có session và bị đòi đăng nhập/2FA mới nhờ người dùng login tay **một lần** trong cửa sổ Playwright.
@@ -129,7 +129,7 @@ Thử theo thứ tự, ghi cách đã dùng vào `actualResult`:
 5. **Không dựng được data case cần:** báo người dùng setup. Không tự đổi sang nguồn khác, không bỏ bớt nguồn mà case yêu cầu.
 6. Hết cách mới `blocked`, ghi chính xác thứ còn thiếu và đã thử những gì.
 
-**Gỡ được một blocked bằng cách mới:** ghi vào mục "Cập nhật flow" trong report (dấu hiệu, cách xử lý, cách xác minh). Cách đụng business rule, mở rộng quyền hoặc đổi tiêu chí Pass thì nêu để người dùng duyệt.
+**Gỡ được một blocked bằng cách mới** (kể cả người dùng làm tay hay chỉ cách): ghi ngay `node scripts/qa/lessons.mjs add '{"kind":"block","key":"<KEY>","signal":…,"fix":…,"verify":…}'` và vào mục "Cập nhật flow" trong report. Cách đụng business rule, mở rộng quyền hoặc đổi tiêu chí Pass thì thêm `"needsConfirm": true` và nêu để người dùng duyệt.
 
 ## Công thức Playwright cho giới hạn tool
 

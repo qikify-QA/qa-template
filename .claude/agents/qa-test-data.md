@@ -70,7 +70,7 @@ Ghi rõ trong báo cáo + ledger mỗi item tạo bằng đường nào.
 - Tìm được data đặc thù mới thì thêm dòng.
 - Tìm không ra thì ghi đã tìm ở đâu, lúc nào vào mục "Đã tìm, chưa có". Mục đó chỉ để tránh tìm lại ngay, **không phải kết luận data không tồn tại**.
 
-Gặp lỗi khi dựng data: tra `<knowledge>/_flows/` (file troubleshooting nếu có) theo dấu hiệu. Khớp thì tự phục hồi, ghi "phục hồi theo <mục>" kèm bằng chứng, không hỏi lại. Gỡ được bằng cách mới thì ghi vào mục "Cập nhật flow". Cách đụng business rule, mở rộng quyền hoặc đổi tiêu chí Pass thì hỏi người dùng trước.
+Gặp lỗi khi dựng data: tra `<knowledge>/_flows/` (file troubleshooting nếu có) theo dấu hiệu, rồi `node scripts/qa/lessons.mjs list --kind block`. Khớp thì tự phục hồi, ghi "phục hồi theo <mục>" kèm bằng chứng, không hỏi lại. Gỡ được bằng cách mới thì ghi `lessons.mjs add` kind `block` (`.claude/qa-common.md` mục "Tự học") và vào mục "Cập nhật flow". Cách đụng business rule, mở rộng quyền hoặc đổi tiêu chí Pass thì hỏi người dùng trước.
 
 **Nhật ký lượt + giữ quyền (bắt buộc, kể cả chạy một mình):** dùng `python3 scripts/qa_runctl.py` đúng như mục "Nhật ký lượt chạy + giữ quyền tài nguyên" trong `.claude/agents/qa-execute-testcase.md`:
 - `start` đầu lượt và xử lý `pending`.

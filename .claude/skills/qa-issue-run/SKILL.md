@@ -98,7 +98,7 @@ Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input r
   | Mã | Giả định | Case dựa vào |
   ```
   `gate1 = waiting`. Mọi case còn lại đều mang mã `Q` → task `waiting-for-dev`; còn case chạy được thì giữ `in-progress`. **Không đứng chờ:** case **không** mang mã `Q` nào đi tiếp P3–P5 bình thường; chỉ case mang mã `Q` chưa trả lời bị giữ lại.
-- **Khi người dùng trả lời** (có thể vào bất kỳ lúc nào): ghi câu trả lời vào `decisions.md`; đáp án khớp đề xuất → bỏ giữ; khác → gọi `qa-gen-testcase` sửa **đúng** các case mang mã đó (update/skipped/thêm lẻ), rồi dựng data + execute bổ sung chỉ cho các case đó. Người dùng phản đối một assumption → xử lý y như câu `Q` sai đề xuất.
+- **Khi người dùng trả lời** (có thể vào bất kỳ lúc nào): ghi câu trả lời vào `decisions.md`; người dùng sửa BR/IA/scope hay case (không chỉ trả lời Q) → ghi bài học (`.claude/qa-common.md` mục "Tự học"); đáp án khớp đề xuất → bỏ giữ; khác → gọi `qa-gen-testcase` sửa **đúng** các case mang mã đó (update/skipped/thêm lẻ), rồi dựng data + execute bổ sung chỉ cho các case đó. Người dùng phản đối một assumption → xử lý y như câu `Q` sai đề xuất.
 - Không có câu trả lời tới lúc Gate 2 → các case đó để `not-run`, liệt kê ở Gate 2.
 
 ### P3 — Dựng data
@@ -128,7 +128,7 @@ Task kết thúc execute ở `ready-to-deploy` (sau Gate 2 nếu có review rend
   - **Nguồn:** ghi đúng 1 loại mỗi claim. `decisions.md` có câu trả lời PO/Dev thì dùng `po_dev_confirm` và ghi id case ở Locator. Không có thì dùng `test_case` (id case Testlane + ngày chạy staging) kèm **Căn cứ expected**: ticket, comment hoặc spec mà expected dựa vào, lấy từ Notes của case hoặc BR mà `Scope ref` trỏ tới. Ngày nguồn = ngày chạy test hoặc ngày comment, **không** phải ngày resolve ticket. Trích nguyên văn: expected result / actual result của case, câu trả lời trong `decisions.md`.
   - **Object / feature:** key IA của analysis. Key nằm ở dòng `Knowledge gap:` (key local): `feature_key` ghi `MỚI: <slug>`, kèm `name` và `scope` (Thuộc / Không thuộc) lấy từ `node scripts/qa/sync_objects.mjs --show <key>`. Object local: nêu thành ghi chú trong claim, không ghi như key có thật. Không đưa tag mã ticket.
   - **Không hỏi người dùng:** mức gấp `MEDIUM` (dùng `HIGH` chỉ khi CCR sửa một item knowledge đang sai với hành vi vừa verify trên staging), 1 CCR cho task này, chỉ giữ khối có dùng. Ghi các lựa chọn này vào report.
-  - Lưu file: `runs/<KEY>/ccr.md`. Mọi dòng ở mục "BR cho CCR" của analysis đưa vào cùng CCR như một claim (nguồn `po_dev_confirm`, người xác nhận và trích nguyên văn lấy từ bảng). Mục "Cập nhật flow" trong `results.md` đưa vào khối C.
+  - Lưu file: `runs/<KEY>/ccr.md`. Mọi dòng ở mục "BR cho CCR" của analysis đưa vào cùng CCR như một claim (nguồn `po_dev_confirm`, người xác nhận và trích nguyên văn lấy từ bảng). Mục "Cập nhật flow" trong `results.md` và bài học `lessons.mjs list --for-ccr` (của cả product, không chỉ issue này) đưa vào khối C; submit xong `lessons.mjs mark <id..> --status ccr-sent --ref <proposal id>`.
 - **Đính vào task:** `get_task_ccr` trước. `ccrStatus = submitted` nghĩa là task đã submit rồi, không đính lại. Lấy lại proposal id: `list_context_board_proposals({ project_id })`, tìm Proposal có `sourceTaskId` = id task Testlane, ghi vào `runs/<KEY>/state.json` (`ccr`). Không tìm thấy thì báo người dùng. Còn lại thì `set_task_ccr_file` (filename `CCR-<YYYY-MM-DD>-<KEY>.md`).
 - **Submit** bằng `submit_task_ccr`. Session chưa có tool này thì dừng ở đây: `phase = ccr-attached`, báo người dùng. **Không** dùng `create_proposal` thay thế, vì proposal tạo kiểu đó mất liên kết với task.
 - **Không** kéo Proposal: để ở `Todo`, context builder tự nhặt (theo `qa-create-ccr`, bản gốc ở qa-knowledge). Phần xử lý sau submit không còn liên quan tới task.
@@ -153,7 +153,7 @@ Một tin, gom mọi issue:
 ### expected-unconfirmed — hành vi thực tế đã ghi, chờ PO/Dev
 ### Câu Q còn mở + case đang chờ
 ### Môi trường: lỗi staging cần báo Dev · data giữ lại · thay đổi chưa khôi phục được (từ `R finish`)
-### Bài học mới `chờ xác nhận` (nếu có, đề xuất qua CCR khối C)
+### Bài học: mới ghi trong lượt · `chờ xác nhận` (`lessons.mjs list --unconfirmed`) · đề xuất sửa skill (`--for-skill`, kèm đoạn sửa cụ thể)
 ```
 Báo cáo đầy đủ từng issue ở `runs/<KEY>/results.md` — Gate 2 chỉ tóm tắt và dẫn link.
 
@@ -162,7 +162,7 @@ Báo cáo đầy đủ từng issue ở `runs/<KEY>/results.md` — Gate 2 chỉ
 - Tối đa **3 issue execute cùng lúc**, mỗi agent một server: `playwright-2`, `playwright-3` (context riêng), `playwright` (profile cố định, ưu tiên cho issue cần login tay/2FA). Hai agent chung một server là chung browser và tab, sẽ giẫm lên nhau. Ghi rõ server và run-id trong prompt mỗi agent.
 - Server riêng chưa đủ: data phía server vẫn chung. Tài nguyên riêng (server, data lượt tự tạo) không cần lock. Tài nguyên dùng chung (setting tài khoản, cấu hình môi trường, data có sẵn, item tái sử dụng) bắt buộc giữ quyền bằng `R acquire`, không cần xếp lịch trước: chỉ một lượt giữ được, lượt kia chạy case khác rồi quay lại. Không cho 2 lượt sửa cùng một item.
 - Lệnh `R`: `start` (in `pending` tồn đọng), `acquire` (write: một lượt; read: lượt chỉ đọc nhưng phụ thuộc setting; hai chế độ loại trừ nhau), `change` (ghi trước khi đổi), `restored`, `release` (kèm giá trị đã trả + cách verify), `keep`, `finish` (giữ lại / đã khôi phục / chưa khôi phục được). Khôi phục thất bại thì giữ lock, chỉ chặn các lượt phụ thuộc tài nguyên đó. `takeover` từ chối nếu lượt cũ vẫn `running`, trừ khi có `--confirm-interrupted` kèm `--actual` (giá trị thực tế đã kiểm).
-- Gặp block đã có trong `<knowledge>/_flows/troubleshooting.md` và bài học còn đúng → agent tự phục hồi, ghi nguồn + bằng chứng, không hỏi lại người dùng. Thất bại thì đánh dấu cần kiểm tra lại, thử tối đa 2 phương án. Bài học mới đề xuất qua CCR khối C; bài học đụng business rule, mở rộng quyền hoặc đổi tiêu chí Pass để `chờ xác nhận`.
+- Gặp block đã có trong `<knowledge>/_flows/troubleshooting.md` và bài học còn đúng → agent tự phục hồi, ghi nguồn + bằng chứng, không hỏi lại người dùng. Thất bại thì đánh dấu cần kiểm tra lại, thử tối đa 2 phương án. Gỡ được bằng cách mới → ghi ngay `lessons.mjs add` kind `block` (các lượt khác cùng run dùng được luôn), rồi đi CCR khối C ở P6; cách đụng business rule, mở rộng quyền hoặc đổi tiêu chí Pass thì `needsConfirm`.
 - Dùng throttle/route để giả lỗi mạng: phải chứng minh sản phẩm đi vào nhánh xử lý lỗi, và gỡ ngay sau case.
 - Analysis và qa-gen-testcase chạy tuần tự trong skill này; chỉ P3/P5 chạy nền song song (`Agent`, `run_in_background`).
 - Phiên login hết hạn (agent báo bị đẩy về login) → nhờ người dùng login lại, restart Claude Code nếu server cần nạp lại; trong lúc đó dồn issue sang server `playwright`.

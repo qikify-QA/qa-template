@@ -22,6 +22,8 @@ Chưa có bản phân tích mà chỉ có Jira issue → đọc issue và tự x
 
 **Không đọc lại cả `context.md`** (30–60 KB mỗi key, analysis đã đọc rồi). Cột Nguồn của BR đã ghi `kb_id`; cần nguyên văn thì `grep` đúng `kb_id` đó trong `runs/<KEY>/context.md`. Case `env-blocked` thì đọc thêm mục "Khác biệt môi trường" của key liên quan.
 
+**Bài học cũ:** trước khi viết nháp, `node scripts/qa/lessons.mjs list --kind testcase --objects <key của IA>` và áp vào nháp.
+
 ## Quy tắc tạo test case (AI Guardrails)
 
 - Chỉ tạo test case dựa trên yêu cầu/business rule đã xác nhận trong input. Không tự bịa hành vi mong đợi.
@@ -136,12 +138,12 @@ Testlane không xoá được case, nên lô phải đúng **trước** khi tạ
    ```
 2. **Lint (không tốn token):** `node scripts/qa/lint_cases.mjs <KEY>`. Sửa hết **lỗi** rồi chạy lại tới khi exit 0. Cảnh báo "BR/IA chưa có case" thì thêm case hoặc ghi lý do trong báo cáo; cảnh báo trùng thì gộp.
 3. **Review một lần:** gọi agent `qa-testcase-review` (tool `Agent`, prompt: `<KEY>`, đường dẫn `runs/<KEY>/`). Agent có ngữ cảnh mới, chỉ kiểm 6 điều làm sai kết luận (nguồn expected, đủ điều kiện BR, scope, trùng, nhãn/mã, chạy được), trả `runs/<KEY>/review.json`.
-4. **Áp kết quả review, không review lại:** áp mọi `changes`; mỗi `questions` thành mã `A` (không đổi scope/setup/expected chính) hoặc `Q` (có đổi) trong `decisions.md`, gắn mã đó vào case. Chạy lint lần cuối (bắt lỗi do sửa tay). **Không** gọi reviewer vòng hai: điểm còn tranh cãi đã thành `A`/`Q`, người có thẩm quyền trả lời ở Gate 1.
+4. **Áp kết quả review, không review lại:** áp mọi `changes`; mỗi `questions` thành mã `A` (không đổi scope/setup/expected chính) hoặc `Q` (có đổi) trong `decisions.md`, gắn mã đó vào case. Chạy lint lần cuối (bắt lỗi do sửa tay). **Ghi bài học** cho mỗi kiểu lỗi lint đã báo ở bản nháp đầu và mỗi kiểu sửa của reviewer (`.claude/qa-common.md` mục "Tự học"): một dòng mỗi kiểu, không mỗi case. **Không** gọi reviewer vòng hai: điểm còn tranh cãi đã thành `A`/`Q`, người có thẩm quyền trả lời ở Gate 1.
 5. **Tạo lên Testlane** từ draft (mục dưới), ghi `testcases.json`.
 
 Gọi trực tiếp với yêu cầu nhỏ (≤ 5 case, không qua `qa-issue-run`) thì được bỏ bước 3, nhưng không bỏ bước 2.
 
-**Người dùng sửa case sau đó:** nhận góp ý theo **mã** (`TC-…`, `BR…`, `A…`, `Q…`), chỉ sửa đúng case đó bằng `update_test_case`. Góp ý lặp lại ở nhiều issue (cùng một kiểu lỗi) → đề xuất thêm thành luật trong `lint_cases.mjs` hoặc 6 điều của reviewer, để lần sau không phải review lại tay.
+**Người dùng sửa case sau đó:** nhận góp ý theo **mã** (`TC-…`, `BR…`, `A…`, `Q…`), chỉ sửa đúng case đó bằng `update_test_case`. Mỗi góp ý ghi một bài học (`lessons.mjs add`, trigger `qa`); kiểu lỗi lặp lại thì script gộp và Gate 2 đề xuất thành luật trong skill, `lint_cases.mjs` hoặc 6 điều của reviewer.
 
 ## Testlane Integration (đích tạo test case)
 
