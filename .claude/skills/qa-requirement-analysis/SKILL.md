@@ -103,7 +103,7 @@ Bản phân tích chỉ giữ những gì bước sau dùng. Mỗi mục dưới
 
 | Mục | Ai dùng |
 |---|---|
-| 1 Tóm tắt | Người dùng ở Gate 1 |
+| 1 Tóm tắt (vấn đề, Dev giải quyết, cần kiểm thử) | Người dùng ở Gate 1 và Gate 2 |
 | 2 Business Rules (`BR`) | qa-gen-testcase (case chính, negative/boundary), reviewer, qa-test-data, CCR |
 | 3 Impacted Areas (`IA`) + Knowledge gap | qa-gen-testcase (regression), tag task Testlane, qa-prod-verify, CCR |
 | 4 Out of Scope | qa-gen-testcase, reviewer (bỏ case ngoài scope) |
@@ -124,7 +124,10 @@ Ghi file như mục "Vị trí trong quy trình QA"; không có issue key (mô t
 ## Requirement Analysis — <KEY>
 
 ### 1. Tóm tắt
-Tối đa 3 câu: thay đổi gì, cho ai, ở đâu.
+- **Vấn đề:** <một câu: lỗi/nhu cầu gì, ai gặp, ở đâu>
+- **Dev giải quyết:** <một câu: Dev đổi gì (lấy từ ticket/comment Dev, không đoán code)>
+- **Cần kiểm thử:** <1–2 câu: hành vi chính phải đúng + vùng regression chính (BR/IA)>
+Ba dòng này được chép nguyên vào đầu Gate 1 và Gate 2.
 
 ### 2. Business Rules
 | Mã | Rule (kiểm được) | Ràng buộc dữ liệu / trạng thái | Nguồn |

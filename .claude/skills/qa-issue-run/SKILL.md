@@ -93,6 +93,7 @@ Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input r
   ```
   ## Gate 1 — cần trả lời (đúng/sai là đủ)
   ### <KEY> <title> — Readiness: Partially Ready · Testlane task <id>, N case (K case chờ Q, chưa tạo) · reviewer đã sửa M mục
+  Vấn đề / Dev giải quyết / Cần kiểm thử   (3 dòng, chép nguyên mục 1 của analysis.md)
   | Scope ref | Case |   (output của lint_cases.mjs, để người dùng thấy độ phủ mà không phải mở từng case)
   | Mã | Câu hỏi | Đề xuất | Case chờ |
   ### Assumption đang dùng (không cần trả lời nếu đồng ý)
@@ -148,6 +149,7 @@ Người dùng báo "đã deploy PROJ-123, PROJ-124" → gọi `qa-prod-verify` 
 Một tin, gom mọi issue:
 ```
 ## Gate 2 — <KEY>, <KEY>
+### <KEY> <title> — Vấn đề / Dev giải quyết / Cần kiểm thử (3 dòng, chép nguyên mục 1 của analysis.md; mỗi issue một khối)
 | Issue | passed | failed | blocked | skipped | not-run (chờ Q / chờ review render) |
 ### Review render (cần nhìn) — TC → evidence/<KEY>/render-review/<file>.png → điều cần nhìn
 ### Failed — case, BUG Testlane đã tạo (hoặc "chưa tạo"); muốn comment Jira cho Dev → `qa-report-bug` 3B
