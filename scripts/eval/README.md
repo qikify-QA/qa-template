@@ -2,7 +2,7 @@
 
 So 2 phiên bản `.claude/` + `scripts/` của template trên cùng ticket thật, chạy trong repo QA của product.
 
-1. Dựng 2 bản cạnh repo product (không sửa repo gốc):
+1. Dựng 2 bản cạnh repo product (không sửa repo gốc). Bản cũ giữ `.claude/` đang dùng của repo product, bản mới lấy từ template (checkout đúng branch cần thử):
    `bash scripts/eval/setup.sh <repo product> <thư mục qa-template>`
 2. Mở Claude Code riêng ở `<repo>-eval-old` và `<repo>-eval-new`, `/mcp` login, rồi gõ cùng một câu:
    `qa-issue-run <KEY> — chế độ eval: tên task Testlane thêm tiền tố [EVAL], dừng ở Gate 2, không chạy P6–P7 (không CCR), không tạo BUG, không comment Jira`
