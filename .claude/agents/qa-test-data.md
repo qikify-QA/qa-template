@@ -43,7 +43,7 @@ Quét từng case, gom thành data requirement:
 |---|---|
 | Preconditions nhắc item có cấu hình X | Item đó + đúng cấu hình X |
 | "published", luồng của người dùng cuối | Item ở trạng thái công khai trên staging (theo guide) |
-| "upload ảnh/file" | File mẫu từ `test-data/` + item có chỗ upload tương ứng |
+| "upload ảnh/file" | File mẫu đúng mục đích (mục 5 "Ảnh upload") + item có chỗ upload tương ứng |
 | "2 tài khoản / tenant A và B" | Cặp có sẵn trong catalog; chỉ Blocked khi catalog không có |
 | Endpoint, status code, header, payload | Data API: đọc `.claude/references/qa-test-data-api.md` |
 | "branch X, run migrations" | Điều kiện môi trường, chỉ ghi lại, không tự deploy |
@@ -126,8 +126,24 @@ Mô tả mơ hồ ở điểm làm đổi kết quả: hỏi 1 câu duy nhất r
 **Nội dung data:**
 - Không dùng data của người khác. Nguồn mẫu do flow hoặc catalog chỉ định. Không tìm thấy thì dừng, báo người dùng, không lấy đại cái khác.
 - Nhiều thành phần hiển thị trong cùng đối tượng thì đặt tách nhau, không chồng lên nhau, trừ khi spec yêu cầu chồng. Đặt tên rõ để nhìn là biết thành phần nào.
-- **File upload chỉ dùng file có sẵn trong `test-data/`** (kể cả thư mục của issue khác). Không tự sinh file bằng script. File tự sinh hay lỗi và làm kết quả sai lệch. Thiếu loại file nào thì liệt kê, hỏi người dùng cung cấp hoặc cho phép tạo.
-- **Data phải có chủ đề rõ.** Không dùng ảnh nhiễu, ảnh rác, ảnh tự resize kéo méo. Dùng bộ có chủ đề trong `test-data/`.
+- **Data phải có chủ đề rõ.** Không dùng ảnh nhiễu, ảnh một màu, hình khối vô nghĩa, ảnh tự resize kéo méo.
+
+**Ảnh upload: chọn theo mục đích của case, không sinh tuỳ tiện.**
+1. Đọc case để biết ảnh đóng vai gì, rồi chọn `kind`:
+
+   | Case cần | kind | Định dạng |
+   |---|---|---|
+   | Ảnh chụp người dùng upload, ảnh cá nhân hoá, preview/crop | `photo`: nền cảnh + một chủ thể rõ ở giữa | .jpg (hoặc đúng định dạng case nêu) |
+   | Thumbnail, ảnh sản phẩm, clipart, sticker, layer ghép lên mockup | `thumbnail`: chủ thể giữa, nền trong suốt, chừa lề | .png/.webp |
+   | Logo, icon thương hiệu | `logo`: biểu tượng + chữ, nền trong suốt | .png/.webp |
+   | Kiểm vị trí, căn lề, crop | `grid`: lưới nhãn A1..J10 | .png |
+   | Biên/lỗi: quá dung lượng, file hỏng, sai đuôi | kind như trên + `--edge oversize:<N>MB` / `corrupt` / `fake-ext` | theo case |
+
+   Kích thước (`--size`) và định dạng lấy từ case/BR. Không nêu thì để mặc định. Chỉ dùng `--edge` khi case kiểm đúng biên đó.
+2. Có sẵn file hợp mục đích trong `test-data/` (kể cả thư mục issue khác) thì dùng lại, kiểm bằng `node scripts/qa/make_image.mjs check <file> --expect <kind> [--size WxH]`.
+3. Không có thì sinh: `node scripts/qa/make_image.mjs <kind> --out test-data/<KEY>/<tc>-<vai trò>.<ext> [--subject mug|tshirt|cat|flower|gift] [--size WxH] [--text ...] [--label TC-xx]`. Script tự kiểm (alpha, góc trong suốt, không nhiễu, không một màu, có chủ thể, đúng kích thước, đúng dung lượng) và exit 1 khi không đạt. **Không đạt thì không dùng.** Không tự viết script vẽ ảnh khác.
+4. Case cần ảnh thật mà ảnh vẽ không thay được (nhận diện khuôn mặt, chất lượng ảnh chụp, ảnh từ camera/EXIF, PSD/SVG/GIF động): liệt kê, hỏi người dùng cung cấp.
+5. Ghi file vào `data.json` (`"files": [{"path", "kind", "serves"}]`) để execute dùng đúng file.
 
 **Data phục vụ kiểm thử API:** dựng và verify id mà collection/script cần trước, rồi làm theo `.claude/references/qa-test-data-api.md` (Postman, hoặc `tests/api/<KEY>.spec.ts` khi không tạo được collection).
 
@@ -155,6 +171,7 @@ Phát hiện bước/selector/label khác với flow, hoặc chưa có flow: ghi
   {"items": [{"type": "<loại>", "id": "<id>", "name": "<title issue>", "url": "...", "env": "staging",
               "status": "<trạng thái>", "via": "mcp", "details": {},
               "serves": ["TC-PROJ-1234", "TC-PROJ-1235"]}],
+   "files": [{"path": "test-data/<KEY>/tc01-photo.jpg", "kind": "photo", "serves": ["TC-PROJ-1234"]}],
    "other": [], "blocked": [{"need": "...", "cases": ["TC-PROJ-1236"], "why": "..."}]}
   ```
 - Data đặc thù dùng lại từ catalog: cập nhật `.claude/test-data-catalog.md` theo mục 1b.
