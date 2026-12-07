@@ -4,11 +4,9 @@
 #   <repo>-eval-new : bản sao repo product, thay .claude/ + scripts/ bằng bản của template (flow mới)
 #   bash scripts/eval/setup.sh <repo product> <thư mục qa-template đã checkout đúng bản cần thử>
 # Không chép runs/, evidence/, test-data/ (để lượt eval không resume run cũ). Giữ .env, .mcp.json, profile
-# Playwright (login), .claude/test-data-catalog.md, scripts/qa/product/. QA_KNOWLEDGE_DIR đổi thành đường dẫn tuyệt đối.
+# Playwright (login), .claude/test-data-catalog.md, scripts/qa/product/. Bản eval là thư mục anh em của repo gốc nên QA_KNOWLEDGE_DIR tương đối vẫn đúng.
 set -euo pipefail
 PRODUCT=$(cd "$1" && pwd); TEMPLATE=$(cd "$2" && pwd)
-KDIR=$(grep -E '^QA_KNOWLEDGE_DIR=' "$PRODUCT/.env" | head -1 | sed -E 's/^[^=]+=["'\'']?([^"'\'' #]*).*/\1/' || true)
-KDIR=$(cd "$PRODUCT" && cd "${KDIR:-../qa-knowledge}" && pwd)
 for side in old new; do
   dst="$(dirname "$PRODUCT")/$(basename "$PRODUCT")-eval-$side"
   [ -e "$dst" ] && { echo "Đã có $dst, bỏ qua (xoá đi nếu muốn dựng lại)"; continue; }
@@ -17,7 +15,8 @@ for side in old new; do
      --exclude=./node_modules --exclude=./playwright-report --exclude=./test-results --exclude=./.claude/runctl \
      --exclude=.DS_Store .) | tar -x -C "$dst"
   mkdir -p "$dst/runs" "$dst/evidence"
-  [ -d "$PRODUCT/node_modules" ] && ln -s "$PRODUCT/node_modules" "$dst/node_modules"
+  # Đường dẫn tương đối: bản eval nằm cạnh repo gốc nên ../qa-knowledge và ../<repo>/node_modules vẫn đúng
+  [ -d "$PRODUCT/node_modules" ] && ln -s "../$(basename "$PRODUCT")/node_modules" "$dst/node_modules"
   if [ $side = new ]; then
     rm -rf "$dst/.claude/skills" "$dst/.claude/agents" "$dst/scripts/qa"
     cp -R "$TEMPLATE/.claude/." "$dst/.claude/"
@@ -25,8 +24,6 @@ for side in old new; do
     [ -d "$PRODUCT/scripts/qa/product" ] && cp -R "$PRODUCT/scripts/qa/product" "$dst/scripts/qa/"
     [ -f "$PRODUCT/.claude/test-data-catalog.md" ] && cp "$PRODUCT/.claude/test-data-catalog.md" "$dst/.claude/"
   fi
-  sed -i.bak -E "s#^QA_KNOWLEDGE_DIR=.*#QA_KNOWLEDGE_DIR=\"$KDIR\"#" "$dst/.env" && rm -f "$dst/.env.bak"
-  grep -q '^QA_KNOWLEDGE_DIR=' "$dst/.env" || echo "QA_KNOWLEDGE_DIR=\"$KDIR\"" >> "$dst/.env"
   echo "$side → $dst"
 done
 echo "Mở Claude Code ở từng thư mục, /mcp để login, rồi gõ câu lệnh eval (scripts/eval/README.md). Chạy lần lượt, không song song: 2 bản dùng chung tài khoản staging."
