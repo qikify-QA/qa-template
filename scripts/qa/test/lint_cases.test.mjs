@@ -95,3 +95,46 @@ test('cảnh báo case trùng và BR/IA chưa có case, source dựa vào A mà 
   assert.match(r.warnings.join('\n'), /IA1: chưa có case/);
   assert.match(r.errors.join('\n'), /source dựa vào A1 nhưng codes không có A1/);
 });
+
+const TICKET = `## Ticket — PROJ-1
+### Acceptance criteria
+| Mã | Nguyên văn |
+|---|---|
+| AC1 | Tên tối đa 50 ký tự |
+| AC2 | Tên trống thì báo lỗi |
+### Quyết định trong comment
+| Mã | Ai, ngày | Nguyên văn |
+|---|---|---|
+| C1 | PO 2026-12-01 | Không đổi trang mobile |
+`;
+const lintAnalysis = (key, ticket, analysis = ANALYSIS) => {
+  const d = path.join(runs, key);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'analysis.md'), analysis);
+  fs.writeFileSync(path.join(d, 'decisions.md'), DECISIONS);
+  if (ticket) fs.writeFileSync(path.join(d, 'ticket.md'), ticket);
+  const r = spawnSync('node', [SCRIPT, key, '--analysis', '--json'], { encoding: 'utf8', env: { ...process.env, QA_RUNS_DIR: runs } });
+  return { code: r.status, ...JSON.parse(r.stdout) };
+};
+
+test('--analysis: mọi AC/C có chỗ trong analysis thì qua', () => {
+  const r = lintAnalysis('PROJ-10', TICKET, ANALYSIS + '### 4. Out of Scope\n- Trang mobile — C1\n');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+});
+
+test('--analysis: bắt AC/C bị bỏ sót và BR trỏ tới AC không có', () => {
+  const r = lintAnalysis('PROJ-11', TICKET, ANALYSIS.replace('| AC #2 |', '| AC7 |'));
+  assert.equal(r.code, 1);
+  const all = r.errors.join('\n');
+  assert.match(all, /AC2: chưa có BR/);
+  assert.match(all, /C1: chưa có BR/);
+  assert.match(all, /BR2: trỏ tới AC7/);
+});
+
+test('--analysis: thiếu ticket.md là lỗi, lint case thường chỉ cảnh báo', () => {
+  assert.equal(lintAnalysis('PROJ-12', null).code, 1);
+  setup('PROJ-13', [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { priority: 'Medium', scopeRef: ['IA1'] })]);
+  const r = lint('PROJ-13');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+  assert.ok(r.warnings.some(w => w.startsWith('ticket.md')));
+});

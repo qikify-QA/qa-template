@@ -5,6 +5,10 @@
  *
  *   node scripts/qa/lint_cases.mjs <KEY>            # đọc runs/<KEY>/testcases.draft.json, analysis.md, decisions.md
  *   node scripts/qa/lint_cases.mjs <KEY> --json     # in kết quả dạng JSON
+ *   node scripts/qa/lint_cases.mjs <KEY> --analysis # chỉ kiểm analysis.md với ticket.md (chạy cuối bước phân tích)
+ *
+ * Độ phủ ticket: mọi dòng `| AC1 |` / `| C1 |` trong ticket.md phải được nhắc (AC1, AC #1, C1) trong analysis.md
+ * (cột Nguồn của BR hoặc Out of Scope) hoặc decisions.md. BR trỏ tới AC/C không có trong ticket.md là lỗi.
  *
  * Mã định nghĩa: dòng bảng bắt đầu bằng `| BR1 |`, `| IA1 |`, `| R1 |` trong analysis.md và `| A1 |`, `| Q1 |`
  * trong decisions.md (đúng format của skill qa-requirement-analysis).
@@ -25,11 +29,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const dir = path.join(process.env.QA_RUNS_DIR || path.join(ROOT, 'runs'), KEY);
 const read = f => { const p = path.join(dir, f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; };
 
-const draftText = read('testcases.draft.json');
-if (draftText === null) { console.error(`Không có ${path.join(dir, 'testcases.draft.json')}`); process.exit(2); }
-let draft;
-try { draft = JSON.parse(draftText); } catch (e) { console.error(`testcases.draft.json không phải JSON hợp lệ: ${e.message}`); process.exit(2); }
-const cases = Array.isArray(draft) ? draft : draft.cases || [];
+const ONLY_ANALYSIS = args.includes('--analysis');
+let cases = [];
+if (!ONLY_ANALYSIS) {
+  const draftText = read('testcases.draft.json');
+  if (draftText === null) { console.error(`Không có ${path.join(dir, 'testcases.draft.json')}`); process.exit(2); }
+  let draft;
+  try { draft = JSON.parse(draftText); } catch (e) { console.error(`testcases.draft.json không phải JSON hợp lệ: ${e.message}`); process.exit(2); }
+  cases = Array.isArray(draft) ? draft : draft.cases || [];
+}
 
 const defined = (text, prefixes) => {
   const out = new Map(prefixes.map(p => [p, new Set()]));
@@ -51,6 +59,21 @@ const err = (id, msg) => errors.push(`${id}: ${msg}`);
 const warn = (id, msg) => warnings.push(`${id}: ${msg}`);
 
 if (!scopeCodes.size) err('analysis.md', 'không đọc được mã BR/IA/R nào (thiếu file hoặc bảng không bắt đầu bằng `| BR1 |`)');
+
+// Độ phủ ticket: mỗi AC / comment quyết định phải có chỗ trong analysis (BR hoặc Out of Scope) hoặc decisions.
+const ticketText = read('ticket.md');
+const tk = defined(ticketText, ['AC', 'C']);
+const ticketCodes = new Set([...tk.values()].flatMap(s => [...s]));
+const cited = text => new Set([...(text || '').matchAll(/\b(AC|C)\s*#?\s*(\d+)\b/g)].map(m => `${m[1]}${m[2]}`));
+const analysisText = read('analysis.md') || '';
+const citedCodes = new Set([...cited(analysisText), ...cited(read('decisions.md'))]);
+if (ticketText === null) (ONLY_ANALYSIS ? err : warn)('ticket.md', 'chưa có (bước phân tích ghi AC + comment quyết định, đánh số AC1/C1)');
+else {
+  if (!ticketCodes.size) err('ticket.md', 'không đọc được dòng `| AC1 |` nào');
+  for (const code of ticketCodes) if (!citedCodes.has(code)) err(code, 'chưa có BR, Out of Scope hay A/Q nào trỏ tới (bỏ sót yêu cầu của ticket?)');
+  for (const line of analysisText.split('\n').filter(l => /^\|\s*\**BR\d+/.test(l)))
+    for (const code of cited(line)) if (!ticketCodes.has(code)) err(line.match(/BR\d+/)[0], `trỏ tới ${code} nhưng ticket.md không có`);
+}
 
 const prefix = KEY.split('-')[0];
 const seenIds = new Set();
@@ -99,15 +122,18 @@ cases.forEach((c, i) => {
   if (dupKey.has(k)) warn(id, `trùng với ${dupKey.get(k)} (cùng Scope ref, cùng expected) — gộp hoặc bỏ`);
   else dupKey.set(k, c.internalId || id);
 });
-for (const code of [...scope.get('BR'), ...scope.get('IA')]) if (!byRef.get(code).length) warn(code, 'chưa có case nào (ghi lý do trong báo cáo nếu cố ý: env, out of scope, gộp vào case khác)');
+if (!ONLY_ANALYSIS) for (const code of [...scope.get('BR'), ...scope.get('IA')]) if (!byRef.get(code).length) warn(code, 'chưa có case nào (ghi lý do trong báo cáo nếu cố ý: env, out of scope, gộp vào case khác)');
 
 const coverage = [...byRef.entries()].map(([code, ids]) => ({ code, cases: ids }));
 if (args.includes('--json')) {
   console.log(JSON.stringify({ key: KEY, cases: cases.length, errors, warnings, coverage }, null, 2));
 } else {
-  console.log(`# Lint test case — ${KEY}: ${cases.length} case, ${errors.length} lỗi, ${warnings.length} cảnh báo`, '');
-  console.log('| Scope ref | Case |', '\n|---|---|');
-  for (const { code, cases: ids } of coverage) console.log(`| ${code} | ${ids.join(', ') || '—'} |`);
+  if (ONLY_ANALYSIS) console.log(`# Lint analysis — ${KEY}: ${ticketCodes.size} AC/C, ${errors.length} lỗi, ${warnings.length} cảnh báo`);
+  else {
+    console.log(`# Lint test case — ${KEY}: ${cases.length} case, ${errors.length} lỗi, ${warnings.length} cảnh báo`, '');
+    console.log('| Scope ref | Case |', '\n|---|---|');
+    for (const { code, cases: ids } of coverage) console.log(`| ${code} | ${ids.join(', ') || '—'} |`);
+  }
   if (errors.length) console.log('', '## Lỗi (sửa hết trước khi review)', ...errors.map(e => `- ${e}`));
   if (warnings.length) console.log('', '## Cảnh báo', ...warnings.map(w => `- ${w}`));
 }

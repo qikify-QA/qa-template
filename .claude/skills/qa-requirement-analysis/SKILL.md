@@ -61,6 +61,20 @@ Người dùng đã paste sẵn issue / mô tả tính năng thì phân tích ng
 
 Nếu người dùng paste một **link hoặc key issue Jira cụ thể** (ví dụ `PROJ-123`), dùng tool `mcp__atlassian__getJiraIssue` (môi trường khác có thể tên khác — dùng tool Atlassian đang có trong session) (`fields`: `*all` hoặc tối thiểu summary/description/project/labels/status/priority/issuetype, và bao gồm `comment` trong `fields` để nắm các cập nhật/xác nhận mới nhất) để lấy đầy đủ nội dung issue gốc trước khi phân tích. Lấy `cloudId` bằng `getAccessibleAtlassianResources` của cùng server Atlassian. Đọc kỹ comment — quyết định cuối cùng của PO/khách hàng thường nằm trong comment chứ không phải description gốc.
 
+**Ghi `runs/<KEY>/ticket.md` trước khi phân tích** (biết key là ghi, kể cả khi người dùng paste nội dung). Đây là bản yêu cầu có đánh số mà BR phải trỏ về, lint và reviewer đọc file này thay vì gọi lại Jira:
+```
+## Ticket — <KEY> <title>
+### Acceptance criteria
+| Mã | Nguyên văn |
+|---|---|
+| AC1 | <chép nguyên văn từng AC; ticket không có AC thì tách description thành từng yêu cầu kiểm được> |
+### Quyết định trong comment
+| Mã | Ai (vai trò), ngày | Nguyên văn |
+|---|---|---|
+| C1 | PO 2026-12-01 | <chỉ comment PO/Dev/khách có nội dung quyết định; "ready to test", log kỹ thuật thì bỏ> |
+```
+Chỉ chép, không diễn giải. Comment sau đổi một AC thì giữ cả hai dòng, BR trỏ về dòng mới.
+
 ## Nhiệm vụ của bạn
 
 Đọc yêu cầu → chọn key + chạy `kb_context.mjs` → áp thang quyết định cho mọi điểm thiếu → viết `analysis.md` (BR, IA, Out of Scope, R, Environment Limits, Readiness, BR cho CCR) và `decisions.md` (Self-resolved, A, Q). Không viết test case ở bước này.
@@ -102,6 +116,8 @@ Self-resolved, Assumptions (`A`) và Blocking Questions (`Q`) **chỉ ghi ở `d
 
 Ghi file như mục "Vị trí trong quy trình QA"; không có issue key (mô tả tự do) thì chỉ trả trong chat. Mã ở cột đầu mỗi bảng (`BR1`, `IA1`, `R1`, `A1`, `Q1`) là bắt buộc, vì `scripts/qa/lint_cases.mjs` đọc mã theo đúng dạng `| BR1 |` để kiểm Scope ref của test case.
 
+**Kiểm độ phủ ticket trước khi trả về (không tốn token):** `node scripts/qa/lint_cases.mjs <KEY> --analysis`. Mọi `AC`/`C` trong `ticket.md` phải được một BR, một dòng Out of Scope hoặc một A/Q trỏ tới; BR không được trỏ tới mã không có. Sửa tới khi exit 0. Lỗi "chưa có BR" thường là bỏ sót yêu cầu, không phải lỗi format: thêm BR, hoặc ghi vào Out of Scope kèm lý do.
+
 ### `analysis.md`
 
 ```
@@ -113,7 +129,7 @@ Tối đa 3 câu: thay đổi gì, cho ai, ở đâu.
 ### 2. Business Rules
 | Mã | Rule (kiểm được) | Ràng buộc dữ liệu / trạng thái | Nguồn |
 |---|---|---|---|
-| BR1 | … | required, min/max, format, mặc định, thông báo lỗi, trạng thái UI (nếu có) | AC #2 / comment Dev YYYY-MM-DD / qa-knowledge <kb_id> / A1 |
+| BR1 | … | required, min/max, format, mặc định, thông báo lỗi, trạng thái UI (nếu có) | AC2 / C1 / qa-knowledge <kb_id> / A1 |
 Chỉ rule đã có nguồn ở bậc 1–2 của thang quyết định, hoặc dựa trên assumption (ghi mã `A` ở cột Nguồn). Flow chính/phụ viết vào rule nếu nó đổi kết quả; không chép lại mô tả ticket.
 
 ### 3. Impacted Areas
@@ -123,7 +139,7 @@ Chỉ rule đã có nguồn ở bậc 1–2 của thang quyết định, hoặc 
 Knowledge gap: <key không có trong knowledge, kèm key local vừa tạo> | không
 
 ### 4. Out of Scope
-- <phần không test> — <lý do/nguồn>
+- <phần không test> — <lý do/nguồn; từ ticket thì ghi mã AC/C>
 
 ### 5. Risks
 | Mã | Rủi ro | Loại |

@@ -13,7 +13,7 @@ Cần Node 20.12 trở lên. Script tự đọc `.env` ở gốc repo. Biến đ
 | `sync_objects.mjs` | Bộ key object/feature (knowledge + local), chọn key theo phạm vi, xem `tests/prod/README.md` |
 | `kb_context.mjs` | Lấy knowledge của các key một issue → `runs/<KEY>/context.md` (oracle / cần xác nhận / quan sát / gap). Lần đầu `git pull` rồi ghim full SHA vào `context.json`, các lần sau đọc đúng SHA đó; `--refresh` lấy bản mới và liệt kê item đổi. Test: `npm run test:scripts` |
 | `lessons.mjs` | Sổ bài học `runs/_lessons.jsonl`: lỗi phân tích / test case bị bắt và cách gỡ block mới. `add` (tự gộp trùng), `list` (lọc theo kind, object; `--for-ccr`, `--for-skill`, `--unconfirmed`), `mark`. Luật dùng: `.claude/qa-common.md` mục "Tự học" |
-| `lint_cases.mjs` | Kiểm lô test case nháp `runs/<KEY>/testcases.draft.json` với `analysis.md` + `decisions.md` (Scope ref, mã A/Q, nguồn expected, thứ tự, trùng, độ phủ BR/IA). Exit 1 khi có lỗi. Test: `npm run test:scripts` |
+| `lint_cases.mjs` | Kiểm lô test case nháp `runs/<KEY>/testcases.draft.json` với `analysis.md` + `decisions.md` (Scope ref, mã A/Q, nguồn expected, thứ tự, trùng, độ phủ BR/IA). `--analysis`: chỉ kiểm mọi AC/comment quyết định trong `ticket.md` đều có BR, Out of Scope hoặc A/Q trỏ tới. Exit 1 khi có lỗi. Test: `npm run test:scripts` |
 | `sync_ccr_skill.mjs` | Chép skill CCR từ bản gốc `$QA_KNOWLEDGE_DIR/how-to-request/create-ccr/` vào `.claude/skills/qa-create-ccr/`. `--check` báo lệch. Không sửa tay bản trong repo này |
 | `product/<product>.mjs` | Helper riêng của product, QA tự viết khi cần (xem mục dưới) |
 | `examples/` | Case mẫu mở trang `data:`, không cần mạng. Chạy lại sau khi sửa `lib.mjs` |

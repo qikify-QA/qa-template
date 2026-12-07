@@ -88,7 +88,7 @@ Sinh mỗi test case dưới dạng các field sau; mục "Map field" bên dư�
 | Steps | Các bước thực hiện, chỉ liệt kê hành động cốt lõi — không diễn giải lý do/ngữ cảnh. Case đơn giản có thể chỉ 1 dòng |
 | Expected Result | Một câu/cụm từ ngắn, cụ thể, verify được ngay — không mô tả lại toàn bộ ngữ cảnh |
 | Scope ref | Mã mục scope trong bản phân tích (`BR2`, `IA1`, `R1`). Bắt buộc |
-| Source | Nguồn của expected: `AC #2`, `comment Dev YYYY-MM-DD`, `qa-knowledge <kb_id>`, `BR2`, hoặc mã `A`/`Q`. Trống chỉ khi gắn `expected-unconfirmed` |
+| Source | Nguồn của expected: `AC2`, `C1` (mã trong ticket.md), `comment Dev YYYY-MM-DD`, `qa-knowledge <kb_id>`, `BR2`, hoặc mã `A`/`Q`. Trống chỉ khi gắn `expected-unconfirmed` |
 | Labels | `expected-unconfirmed` / `env-blocked` + mã `A1`/`Q1` nếu có. Để trống nếu case có nguồn đầy đủ và chạy được |
 | Notes | Ghi chú thêm nếu có (ví dụ: giới hạn theo gói dịch vụ, lý do của nhãn, nguồn expected) |
 
@@ -133,17 +133,17 @@ Testlane không xoá được case, nên lô phải đúng **trước** khi tạ
    ```json
    {"key": "PROJ-123", "cases": [
      {"internalId": "TC-PROJ-001", "module": "Orders > Export", "scenario": "[Happy] Export CSV", "priority": "High",
-      "preconditions": ["…"], "steps": ["…"], "expected": "…", "scopeRef": ["BR1"], "source": "AC #1",
+      "preconditions": ["…"], "steps": ["…"], "expected": "…", "scopeRef": ["BR1"], "source": "AC1",
       "labels": [], "codes": [], "notes": ""}]}
    ```
 2. **Lint (không tốn token):** `node scripts/qa/lint_cases.mjs <KEY>`. Sửa hết **lỗi** rồi chạy lại tới khi exit 0. Cảnh báo "BR/IA chưa có case" thì thêm case hoặc ghi lý do trong báo cáo; cảnh báo trùng thì gộp.
-3. **Review một lần:** gọi agent `qa-testcase-review` (tool `Agent`, prompt: `<KEY>`, đường dẫn `runs/<KEY>/`). Agent có ngữ cảnh mới, chỉ kiểm 6 điều làm sai kết luận (nguồn expected, đủ điều kiện BR, scope, trùng, nhãn/mã, chạy được), trả `runs/<KEY>/review.json`.
-4. **Áp kết quả review, không review lại:** áp mọi `changes`; mỗi `questions` thành mã `A` (không đổi scope/setup/expected chính) hoặc `Q` (có đổi) trong `decisions.md`, gắn mã đó vào case. Chạy lint lần cuối (bắt lỗi do sửa tay). **Ghi bài học** cho mỗi kiểu lỗi lint đã báo ở bản nháp đầu và mỗi kiểu sửa của reviewer (`.claude/qa-common.md` mục "Tự học"): một dòng mỗi kiểu, không mỗi case. **Không** gọi reviewer vòng hai: điểm còn tranh cãi đã thành `A`/`Q`, người có thẩm quyền trả lời ở Gate 1.
-5. **Tạo lên Testlane** từ draft (mục dưới), ghi `testcases.json`.
+3. **Review một lần:** gọi agent `qa-testcase-review` (tool `Agent`, prompt: `<KEY>`, đường dẫn `runs/<KEY>/`). Agent có ngữ cảnh mới, review **cả analysis lẫn case** trong cùng lượt: BR hiểu đúng `ticket.md`, hợp lý với người dùng, regression đủ theo `affects`, và 6 điều làm sai kết luận của case (nguồn expected, đủ điều kiện BR, scope, trùng, nhãn/mã, chạy được). Trả `runs/<KEY>/review.json`.
+4. **Áp kết quả review, không review lại:** áp mọi `changes` (`edit-analysis`/`add-analysis` sửa `analysis.md` rồi sửa luôn các case trong `cases` của thay đổi đó; IA mới thì thêm case regression); mỗi `questions` thành mã `A` (không đổi scope/setup/expected chính) hoặc `Q` (có đổi) trong `decisions.md`, gắn mã đó vào case. Chạy lint lần cuối (`lint_cases.mjs <KEY>`, bắt lỗi do sửa tay). **Ghi bài học** cho mỗi kiểu lỗi lint đã báo ở bản nháp đầu và mỗi kiểu sửa của reviewer (`.claude/qa-common.md` mục "Tự học"): một dòng mỗi kiểu, không mỗi case. **Không** gọi reviewer vòng hai: điểm còn tranh cãi đã thành `A`/`Q`, người có thẩm quyền trả lời ở Gate 1.
+5. **Tạo lên Testlane** từ draft (mục dưới), ghi `testcases.json`. **Case mang mã `Q` chưa trả lời thì chưa tạo**: giữ trong draft, `testcases.json` ghi `"testlaneId": null, "pending": "Q1"`. Case đó không chạy được trước khi có câu trả lời, mà Testlane không xoá được case, nên tạo sau khi biết đáp án (mục "Khi PO trả lời"). Mọi case `Q` đều chưa trả lời thì vẫn tạo task (status theo file đồng bộ).
 
 Gọi trực tiếp với yêu cầu nhỏ (≤ 5 case, không qua `qa-issue-run`) thì được bỏ bước 3, nhưng không bỏ bước 2.
 
-**Người dùng sửa case sau đó:** nhận góp ý theo **mã** (`TC-…`, `BR…`, `A…`, `Q…`), chỉ sửa đúng case đó bằng `update_test_case`. Mỗi góp ý ghi một bài học (`lessons.mjs add`, trigger `qa`); kiểu lỗi lặp lại thì script gộp và Gate 2 đề xuất thành luật trong skill, `lint_cases.mjs` hoặc 6 điều của reviewer.
+**Người dùng sửa case sau đó:** nhận góp ý theo **mã** (`TC-…`, `BR…`, `A…`, `Q…`), chỉ sửa đúng case đó bằng `update_test_case`. Mỗi góp ý ghi một bài học (`lessons.mjs add`, trigger `qa`); kiểu lỗi lặp lại thì script gộp và Gate 2 đề xuất thành luật trong skill, `lint_cases.mjs` hoặc 9 điều của reviewer.
 
 ## Testlane Integration (đích tạo test case)
 
@@ -207,7 +207,7 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
 | `priority` | `Priority` | Testlane chỉ có `Low/Medium/High` → **map `Critical` → `High`**; High→High, Medium→Medium, Low→Low |
 | `status` | `Labels` | Mặc định `not-run`. Case `env-blocked` → `skipped` |
 | `actualResult` | — | Chỉ case `env-blocked`: `<p>env-blocked: <lý do> (nguồn: guide)</p>` |
-| `fields` | `Scope ref`, `Source`, `Labels` | `[{name: "Scope ref", value: "<p>BR2</p>"}, {name: "Source", value: "<p>AC #2</p>"}, {name: "Labels", value: "<p>expected-unconfirmed, A2</p>"}]` (Source/Labels chỉ khi có) |
+| `fields` | `Scope ref`, `Source`, `Labels` | `[{name: "Scope ref", value: "<p>BR2</p>"}, {name: "Source", value: "<p>AC2</p>"}, {name: "Labels", value: "<p>expected-unconfirmed, A2</p>"}]` (Source/Labels chỉ khi có) |
 
 `Module`, `Notes` không có field riêng trên Testlane:
 - Nếu có nhãn hoặc `Notes`, nối vào cuối `expectedResult`: `<p><i>[expected-unconfirmed · A2] Note: <nội dung notes></i></p>` để người chạy thấy ngay (field `Labels` dùng để lọc).
@@ -221,10 +221,10 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
   ```json
   {"taskId": "...", "taskTitle": "[KEY] ...", "cases": [
     {"internalId": "TC-PROJ-001", "testlaneId": "TC-PROJ-1234", "title": "...", "priority": "High",
-     "scopeRef": ["BR2"], "source": "AC #2", "labels": ["expected-unconfirmed"], "codes": ["A2"], "status": "not-run"}]}
+     "scopeRef": ["BR2"], "source": "AC2", "labels": ["expected-unconfirmed"], "codes": ["A2"], "status": "not-run"}]}
   ```
   Lấy `testlaneId` từ kết quả `create_test_cases`. Không hỏi người dùng giữa chừng.
-- **Khi PO trả lời Q/A** (cập nhật từ `decisions.md`): dùng `update_test_case` sửa đúng các case mang mã đó (expected, nhãn, status). Đáp án làm case thừa → đặt `skipped` + lý do (Testlane không xoá được case). Đáp án cần case mới → `create_test_case` lẻ.
+- **Khi PO trả lời Q/A** (cập nhật từ `decisions.md`): case `pending` của câu `Q` đó → sửa trong draft theo đáp án (bỏ nhãn `expected-unconfirmed` nếu đã có nguồn, source = câu trả lời), chạy lint, rồi `create_test_cases` các case còn cần; case thành thừa thì bỏ khỏi draft, không tạo. Case đã có trên Testlane (mã `A`) → `update_test_case` sửa đúng case đó; thừa → `skipped` + lý do. Đáp án cần case mới → `create_test_case` lẻ.
 - Nếu một tool Testlane lỗi (không phải member, field không hợp lệ, v.v.), báo rõ lỗi và dừng đúng chỗ — không tiếp tục tạo lộn xộn.
 
 ---

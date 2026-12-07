@@ -29,11 +29,12 @@ Luật chung cho mọi bước (knowledge, state một chế độ, Testlane, Ji
 | File | Ai ghi | Nội dung |
 |---|---|---|
 | `state.json` | skill này | `{"key", "title", "phase", "gate1": "auto-pass|waiting|answered", "server", "runId", "testlane": {"taskId", "taskStatus", "synced"}, "updated"}` |
+| `ticket.md` | qa-requirement-analysis | AC + comment quyết định, nguyên văn, mã `AC1`/`C1`; BR trỏ về đây, lint `--analysis` kiểm mọi AC có chỗ |
 | `analysis.md` | qa-requirement-analysis | Bản Requirement Analysis: BR, IA, Out of Scope, R, Environment Limits, Readiness, BR cho CCR |
 | `decisions.md` | qa-requirement-analysis, qa-gen-testcase, skill này | Nguồn duy nhất của Self-resolved và bảng `Q`/`A`: câu hỏi, đề xuất, **câu trả lời** (ai, ngày), case bị ảnh hưởng, đã áp chưa |
 | `testcases.draft.json` | qa-gen-testcase | Lô nháp, qua `lint_cases.mjs` + một lần review trước khi lên Testlane |
-| `review.json` | agent qa-testcase-review | Thay đổi đã áp + câu hỏi chuyển thành `A`/`Q` |
-| `testcases.json` | qa-gen-testcase | Task Testlane + mapping case, nhãn, mã `A`/`Q` |
+| `review.json` | agent qa-testcase-review | Review analysis + case một lượt: thay đổi đã áp + câu hỏi chuyển thành `A`/`Q` |
+| `testcases.json` | qa-gen-testcase | Task Testlane + mapping case, nhãn, mã `A`/`Q`; case chờ `Q` có `pending`, chưa có `testlaneId` |
 | `data.json` | qa-test-data | ID data đã dựng, case phục vụ, phần blocked |
 | `ledger.md` | qa-test-data | Ledger data của issue |
 | `context.md` | `node scripts/qa/kb_context.mjs` (gọi trong qa-requirement-analysis) | Knowledge của các key IA: oracle / cần xác nhận / quan sát / gap |
@@ -84,21 +85,21 @@ Mỗi bước ghi `start` ngay trước khi bắt đầu và `end` ngay khi xong
 Gọi skill `qa-requirement-analysis` (tool `Skill`, args: `<KEY> — gọi từ qa-issue-run`). Skill đó áp **thang quyết định** (ticket/comment → knowledge `CONFIRMED_EXPECTED` → probe staging/production read-only → tính năng tương tự), ghi `analysis.md` + `decisions.md`, không hỏi giữa chừng. `phase = analyzed`.
 
 ### P2 — Sinh test case
-Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs/<KEY>/analysis.md`). Mỗi case truy về một mục scope (`BR`/`IA`/`R`) của bản phân tích, có `source` cho expected, không case ngoài scope, không trần số lượng; nhãn `expected-unconfirmed` / `env-blocked`; mã `A`/`Q`. Skill đó tự chạy nháp → `lint_cases.mjs` (`phase = cases-drafted`) → agent `qa-testcase-review` **đúng một lần** (`phase = cases-reviewed`) → tạo lên Testlane, ghi `testcases.json` (`phase = cases-created`). Câu hỏi của reviewer đã thành `A`/`Q` trong `decisions.md`, đi chung Gate 1; không có vòng review thứ hai.
+Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs/<KEY>/analysis.md`). Mỗi case truy về một mục scope (`BR`/`IA`/`R`) của bản phân tích, có `source` cho expected, không case ngoài scope, không trần số lượng; nhãn `expected-unconfirmed` / `env-blocked`; mã `A`/`Q`. Skill đó tự chạy nháp → `lint_cases.mjs` (`phase = cases-drafted`) → agent `qa-testcase-review` review **analysis + case đúng một lần** (`phase = cases-reviewed`) → tạo lên Testlane các case không chờ `Q`, ghi `testcases.json` (`phase = cases-created`). Câu hỏi của reviewer đã thành `A`/`Q` trong `decisions.md`, đi chung Gate 1; không có vòng review thứ hai.
 
 ### Gate 1 — một lần duy nhất
-- **Tự qua** khi `Readiness = Ready` và không có câu blocking: ghi `decisions.md` "Gate 1: auto-pass (Ready)", `gate1 = auto-pass`, đi tiếp không báo.
+- **Tự qua** khi `Readiness = Ready` và không có câu blocking: ghi `decisions.md` "Gate 1: auto-pass (Ready)", `gate1 = auto-pass`, đi tiếp không báo. Assumption đang dùng không bị bỏ qua: chúng hiện ở Gate 2 để người dùng thấy (im lặng = đồng ý).
 - **Còn câu blocking** → gửi **một** tin **cho người dùng trong chat**, gom tất cả issue trong lượt. Skill **không tự gửi cho PO/Dev** (không comment Jira, không nhắn ở đâu khác): người dùng tự quyết gửi câu nào, gửi qua đâu, rồi dán câu trả lời lại.
   ```
   ## Gate 1 — cần trả lời (đúng/sai là đủ)
-  ### <KEY> <title> — Readiness: Partially Ready · Testlane task <id>, N case · reviewer đã sửa M case
+  ### <KEY> <title> — Readiness: Partially Ready · Testlane task <id>, N case (K case chờ Q, chưa tạo) · reviewer đã sửa M mục
   | Scope ref | Case |   (output của lint_cases.mjs, để người dùng thấy độ phủ mà không phải mở từng case)
   | Mã | Câu hỏi | Đề xuất | Case chờ |
   ### Assumption đang dùng (không cần trả lời nếu đồng ý)
   | Mã | Giả định | Case dựa vào |
   ```
   `gate1 = waiting`. Mọi case còn lại đều mang mã `Q` → task `waiting-for-dev`; còn case chạy được thì giữ `in-progress`. **Không đứng chờ:** case **không** mang mã `Q` nào đi tiếp P3–P5 bình thường; chỉ case mang mã `Q` chưa trả lời bị giữ lại.
-- **Khi người dùng trả lời** (có thể vào bất kỳ lúc nào): ghi câu trả lời vào `decisions.md`; người dùng sửa BR/IA/scope hay case (không chỉ trả lời Q) → ghi bài học (`.claude/qa-common.md` mục "Tự học"); đáp án khớp đề xuất → bỏ giữ; khác → gọi `qa-gen-testcase` sửa **đúng** các case mang mã đó (update/skipped/thêm lẻ), rồi dựng data + execute bổ sung chỉ cho các case đó. Người dùng phản đối một assumption → xử lý y như câu `Q` sai đề xuất.
+- **Khi người dùng trả lời** (có thể vào bất kỳ lúc nào): ghi câu trả lời vào `decisions.md`; người dùng sửa BR/IA/scope hay case (không chỉ trả lời Q) → ghi bài học (`.claude/qa-common.md` mục "Tự học"); đáp án khớp đề xuất → bỏ giữ; khác → gọi `qa-gen-testcase` sửa **đúng** các case mang mã đó (update/skipped/thêm lẻ). Case `pending` của câu `Q` được tạo lên Testlane lúc này, theo đáp án. Rồi dựng data + execute bổ sung chỉ cho các case đó. Người dùng phản đối một assumption → xử lý y như câu `Q` sai đề xuất.
 - Không có câu trả lời tới lúc Gate 2 → các case đó để `not-run`, liệt kê ở Gate 2.
 
 ### P3 — Dựng data
@@ -151,6 +152,7 @@ Một tin, gom mọi issue:
 ### Review render (cần nhìn) — TC → evidence/<KEY>/render-review/<file>.png → điều cần nhìn
 ### Failed — case, BUG Testlane đã tạo (hoặc "chưa tạo"); muốn comment Jira cho Dev → `qa-report-bug` 3B
 ### expected-unconfirmed — hành vi thực tế đã ghi, chờ PO/Dev
+### Assumption đang dùng (im lặng = đồng ý) — mã A, giả định, case dựa vào; phản đối thì xử lý như câu Q khác đề xuất
 ### Câu Q còn mở + case đang chờ
 ### Môi trường: lỗi staging cần báo Dev · data giữ lại · thay đổi chưa khôi phục được (từ `R finish`)
 ### Bài học: mới ghi trong lượt · `chờ xác nhận` (`lessons.mjs list --unconfirmed`) · đề xuất sửa skill (`--for-skill`, kèm đoạn sửa cụ thể)

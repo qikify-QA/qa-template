@@ -8,7 +8,7 @@ Bộ quy trình QA chạy bằng Claude Code, dùng được cho mọi product. 
 qa-issue-run <KEY>
   └─ qa-requirement-analysis   phân tích issue, lấy context từ qa-knowledge
        └─ Gate 1               gửi câu hỏi blocking một lần (issue Ready tự qua)
-            └─ qa-gen-testcase    sinh nháp bám scope → lint → review 1 lần (qa-testcase-review) → tạo lên Testlane
+            └─ qa-gen-testcase    sinh nháp bám scope → lint → review analysis + case 1 lần (qa-testcase-review) → tạo lên Testlane (case chờ Q tạo sau Gate 1)
                  └─ qa-test-data   dựng data, tạo Postman hoặc script API
                       └─ qa-execute-testcase   preflight, chạy case, ghi status về Testlane
                            └─ Gate 2   báo cáo cuối và ảnh cần người xem; case failed → hỏi QA tạo BUG Testlane; Dev báo fix → BUG Done, chạy lại
