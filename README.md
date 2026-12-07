@@ -81,6 +81,7 @@ Helper riêng của product đặt ở `scripts/qa/product/<product>.mjs`, xem [
 | `scripts/qa_runctl.py` | Giữ quyền tài nguyên dùng chung, nhật ký thay đổi tạm |
 | `scripts/issue_timing.py` | Mốc thời gian từng bước |
 | `scripts/qa/` | Sinh context, đồng bộ object, runner case, verify production |
+| `scripts/eval/` | So flow cũ / mới trên cùng ticket: dựng 2 bản, gom token + thời gian, prompt chấm A/B (xem README trong đó) |
 | `tests/api/` | Script API theo task, khi không tạo được collection trên Postman |
 | `tests/e2e/` | Test Playwright của team |
 | `tests/prod/` | Spec và cấu hình verify production |
