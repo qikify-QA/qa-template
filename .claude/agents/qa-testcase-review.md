@@ -53,12 +53,12 @@ Ghi `runs/<KEY>/review.json` và trả nguyên nội dung đó:
 {
   "verdict": "pass | fix",
   "changes": [
-    {"op": "edit-analysis", "code": "BR2", "field": "rule", "to": "…", "check": 1, "why": "AC3 nói … còn BR2 chỉ …", "cases": ["TC-PROJ-004"]},
+    {"op": "edit-analysis", "code": "BR2", "field": "rule", "to": "…", "check": 1, "why": "AC3 nói … còn BR2 chỉ …", "cases": ["D04"]},
     {"op": "add-analysis", "section": "IA", "row": "orders/export | dùng chung … | Confirmed", "check": 3, "why": "affects của products có orders"},
-    {"op": "edit", "id": "TC-PROJ-003", "field": "expected", "to": "…", "check": 4, "why": "BR2 chỉ nói …"},
-    {"op": "drop", "id": "TC-PROJ-007", "check": 6, "why": "Out of Scope: …"},
-    {"op": "merge", "id": "TC-PROJ-005", "into": "TC-PROJ-004", "check": 7, "why": "…"},
-    {"op": "label", "id": "TC-PROJ-006", "add": ["expected-unconfirmed"], "codes": ["A1"], "check": 8, "why": "…"},
+    {"op": "edit", "id": "D03", "field": "expected", "to": "…", "check": 4, "why": "BR2 chỉ nói …"},
+    {"op": "drop", "id": "D07", "check": 6, "why": "Out of Scope: …"},
+    {"op": "merge", "id": "D05", "into": "D04", "check": 7, "why": "…"},
+    {"op": "label", "id": "D06", "add": ["expected-unconfirmed"], "codes": ["A1"], "check": 8, "why": "…"},
     {"op": "add", "scopeRef": ["BR3"], "scenario": "[Boundary] …", "expected": "…", "source": "BR3", "check": 5, "why": "max 50 chưa có case"}
   ],
   "questions": [

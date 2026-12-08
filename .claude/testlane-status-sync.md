@@ -18,7 +18,7 @@ Mục tiêu: nhìn Testlane là biết issue đang ở đâu, không cần đọ
 | Gate 1 đang chờ câu `Q`, nhưng vẫn còn case chạy được | giữ `in-progress` | — |
 | Gate 1 đang chờ, và **mọi** case còn lại đều phụ thuộc câu `Q` | `waiting-for-dev` | qa-issue-run |
 | Bắt đầu execute, hoặc chạy lại sau khi Dev fix / PO trả lời | `in-progress` | qa-execute-testcase |
-| Hết lượt execute, còn case chờ người dùng review render (`not-run` + "Chờ review render") | giữ `in-progress` cho tới khi người dùng trả lời ở Gate 2 | — |
+| Hết lượt execute, còn case chờ người dùng review render (`not-run` + `waiting render review`) | giữ `in-progress` cho tới khi người dùng trả lời ở Gate 2 | — |
 | Hết lượt execute (và review render đã xong): có case `failed` | `waiting-for-dev` | qa-execute-testcase / qa-issue-run |
 | Không có `failed`, nhưng còn case `blocked` / `expected-unconfirmed` / `not-run` chờ PO, Dev hoặc deploy | `waiting-for-dev` | như trên |
 | Mọi case `passed` hoặc `skipped` có lý do, không còn gì chờ | `ready-to-deploy` | như trên |
@@ -38,7 +38,7 @@ Status cuối được tính lại từ status thật của các case trên Test
 ## 3. Status test case
 
 - Mỗi case có kết quả là `update_test_case` **ngay**, không dồn cuối lượt. Chạy bằng `scripts/qa/run.mjs` thì sau **mỗi lệnh runner** cập nhật hết các case của lệnh đó rồi mới chạy lệnh tiếp.
-- Case bị giữ chờ câu `Q` hoặc chờ review render: để `not-run`, `actualResult` ghi đang chờ gì ("Chờ PO trả lời Q2", "Chờ review render — evidence/<KEY>/render-review/…").
+- Case bị giữ chờ câu `Q` hoặc chờ review render: để `not-run`, `actualResult` theo template của `qa-execute-testcase` mục 4: `Result: not-run — waiting Q2` / `waiting render review: evidence/<KEY>/render-review/…`.
 - **Đối chiếu cuối lượt** (bắt buộc, cũng làm khi resume một issue bị ngắt): `list_test_cases` của task, so với kết quả lượt chạy (`results.md`, `runs/<KEY>/script-results.jsonl`):
   - Agent đã có kết quả mà Testlane chưa ghi → ghi bù.
   - Testlane khác kết quả agent vì người dùng đổi tay → giữ bản của người dùng, nêu trong báo cáo.

@@ -49,6 +49,7 @@ Kết quả cho mỗi điểm:
 2. Đáp án làm đổi **scope**, **setup**, hoặc **expected result của case chính**. Không đổi những thứ đó → là assumption, không hỏi.
 
 Mỗi câu blocking:
+- Viết **bằng tiếng Anh** (cột câu hỏi, đề xuất, và cột giả định của `A`), vì chép thẳng vào comment gửi Dev (`qa-report-bug` mục 4), không dịch lại.
 - Viết sao cho PO/Dev chỉ cần trả lời **đúng/sai** hoặc chọn 1 phương án: kèm **đáp án đề xuất** (`Đề xuất: …`) và căn cứ ngắn.
 - Ghi mã `Q1`, `Q2`… và case/khu vực bị ảnh hưởng nếu đáp án khác đề xuất.
 Nhiều câu blocking thì gộp các câu cùng chủ đề. Nếu sau khi gộp vẫn còn nhiều câu, đó là dấu hiệu Readiness = Not Ready — nói rõ, đừng hạ câu blocking thành assumption chỉ để giảm số lượng.

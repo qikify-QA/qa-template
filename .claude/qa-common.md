@@ -9,7 +9,14 @@ Mọi skill (`qa-*`) và agent trong `.claude/` tuân theo file này. File riên
 
 ## State: một chế độ chạy
 - Biết issue key thì **luôn** đọc/ghi `runs/<KEY>/` (bảng file ở `qa-issue-run`), dù được gọi lẻ hay qua `qa-issue-run`. Gọi lẻ chỉ khác ở chỗ in thêm tóm tắt cho người dùng; qua `qa-issue-run` thì không hỏi giữa chừng, trả về cho skill điều phối.
-- Mỗi thông tin có một file nguồn: A/Q/Self-resolved ở `decisions.md`, data ở `data.json`, trạng thái task ở `state.json`. Không chép sang file khác; dẫn đường dẫn.
+- Mỗi thông tin có một file nguồn: A/Q/Self-resolved ở `decisions.md`, data ở `data.json`, trạng thái task ở `state.json`, kết quả execute ở `results.md`. Không chép sang file khác; dẫn đường dẫn.
+
+## Format output (mọi bước dùng chung)
+- **Ngôn ngữ:** file nội bộ và tin nhắn cho QA viết tiếng Việt. Thứ Dev/Testlane đọc viết tiếng Anh: test case, `actualResult`, bug, comment câu hỏi gửi Dev (nên câu hỏi `Q` và giả định `A` trong `decisions.md` viết tiếng Anh ngay từ đầu).
+- **Mã case:** trước khi lên Testlane, case có mã nháp `D01`, `D02`… (chỉ trong `testcases.draft.json`, `review.json`, lint). Sau khi tạo, mọi chỗ người đọc (Gate, `results.md`, `data.json` `serves`, `bugs.json`, `actualResult`, chat) chỉ dùng **mã Testlane**; case chưa tạo (chờ `Q`) ghi `D07 (chờ Q1)`. Map hai mã nằm ở `testcases.json`. Title trên Testlane không mang mã nháp.
+- **A/Q mới phát sinh ở bất kỳ bước nào** (test-data, execute, reviewer, câu hỏi đổi setup giữa chừng): thêm dòng vào `decisions.md` với mã tiếp theo, đúng cột của bảng ở đó. Báo cáo chỉ ghi mã (`Q3 mới`), không viết lại câu hỏi hay giả định ở chỗ khác.
+- **Tin nhắn cho QA** (Gate 1, Preflight, câu hỏi giữa chừng, case failed, Gate 2): dòng đầu `## <Bước> — <KEY>[, <KEY>]`, dòng hai `**Cần bạn:** <việc cụ thể>` hoặc `**Không cần làm gì.**`, rồi tới bảng/khối. Bỏ mục rỗng, không chào hỏi, không tóm tắt lại điều đã nói.
+- **Evidence:** `evidence/<KEY>/<mã TC>-<mô-tả-ngắn>.png` (staging), `evidence/<KEY>/render-review/<mã TC>-<vùng>.png`, `evidence/<KEY>/prod-<YYYY-MM-DD>/…` (production). Báo cáo ghi đường dẫn tương đối từ gốc repo.
 
 ## Testlane
 - Project: `TESTLANE_PROJECT_ID` trong `.env` (truyền id, không truyền key: key bị báo "not a member"). `list_projects` phải cho `isMember: true`.
@@ -20,7 +27,7 @@ Mọi skill (`qa-*`) và agent trong `.claude/` tuân theo file này. File riên
 
 ## Jira
 - Chỉ đọc (`getJiraIssue`, kèm `comment`; `cloudId` từ `getAccessibleAtlassianResources`). Không tạo, sửa, comment, gắn label issue nào. Không JQL quét project.
-- Ngoại lệ duy nhất: skill `qa-report-bug` thêm comment bug (tag Dev) vào issue gốc, **chỉ sau khi QA đồng ý bản nháp** trong chat.
+- Ngoại lệ: skill `qa-report-bug` thêm comment bug (3B) hoặc comment câu hỏi Q/A (mục 4) vào issue gốc, tag Dev, **chỉ sau khi QA đồng ý bản nháp** trong chat.
 
 ## Tự học: sổ bài học
 Sổ `runs/_lessons.jsonl`, đọc/ghi bằng `node scripts/qa/lessons.mjs` (L = lệnh này). Mục đích: lỗi đã bị bắt một lần thì lượt sau không lặp lại, cách gỡ block mới thì lượt sau tự dùng. Sổ chỉ là hàng chờ: đích cuối là qa-knowledge (qua CCR) hoặc file skill.

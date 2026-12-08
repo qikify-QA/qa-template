@@ -51,7 +51,14 @@ function measure(d) {
   const draft = json(d, 'testcases.draft.json'), tc = json(d, 'testcases.json'), review = json(d, 'review.json');
   const cases = draft?.cases || tc?.cases || [];
   const dec = rd(d, 'decisions.md'), res = rd(d, 'results.md') || '';
-  const count = s => { const m = res.match(new RegExp(`(\\d+)\\s*${s}`, 'i')); return m ? +m[1] : null; };
+  // results.md mới: bảng `| passed | failed | blocked | skipped | not-run |` + dòng số; bản cũ: "5 passed".
+  const tbl = res.match(/^\|\s*passed\s*\|.*\n\|[-|\s]+\|\n(\|.*\|)/m);
+  const head = tbl && tbl[0].split('\n')[0].split('|').map(x => x.trim()).filter(Boolean);
+  const vals = tbl && tbl[1].split('|').map(x => x.trim()).filter(Boolean);
+  const count = s => {
+    if (head && head.includes(s)) return +vals[head.indexOf(s)];
+    const m = res.match(new RegExp(`(\\d+)\\s*${s}`, 'i')); return m ? +m[1] : null;
+  };
   return {
     minutes: Object.fromEntries(Object.entries(work).map(([k, v]) => [k, Math.round(v)])),
     tokens: tokens(d, from, to),

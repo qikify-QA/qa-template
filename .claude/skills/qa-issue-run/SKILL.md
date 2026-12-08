@@ -32,15 +32,15 @@ Luật chung cho mọi bước (knowledge, state một chế độ, Testlane, Ji
 | `ticket.md` | qa-requirement-analysis | AC + comment quyết định, nguyên văn, mã `AC1`/`C1`; BR trỏ về đây, lint `--analysis` kiểm mọi AC có chỗ |
 | `analysis.md` | qa-requirement-analysis | Bản Requirement Analysis: BR, IA, Out of Scope, R, Environment Limits, Readiness, BR cho CCR |
 | `decisions.md` | qa-requirement-analysis, qa-gen-testcase, skill này | Nguồn duy nhất của Self-resolved và bảng `Q`/`A`: câu hỏi, đề xuất, **câu trả lời** (ai, ngày), case bị ảnh hưởng, đã áp chưa |
-| `testcases.draft.json` | qa-gen-testcase | Lô nháp, qua `lint_cases.mjs` + một lần review trước khi lên Testlane |
+| `testcases.draft.json` | qa-gen-testcase | Lô nháp (mã `D01`…), qua `lint_cases.mjs` + một lần review trước khi lên Testlane |
 | `review.json` | agent qa-testcase-review | Review analysis + case một lượt: thay đổi đã áp + câu hỏi chuyển thành `A`/`Q` |
-| `testcases.json` | qa-gen-testcase | Task Testlane + mapping case, nhãn, mã `A`/`Q`; case chờ `Q` có `pending`, chưa có `testlaneId` |
-| `data.json` | qa-test-data | ID data đã dựng, case phục vụ, phần blocked |
-| `ledger.md` | qa-test-data | Ledger data của issue |
+| `testcases.json` | qa-gen-testcase | Task Testlane + map mã nháp `D01` → mã Testlane, nhãn, mã `A`/`Q`; case chờ `Q` có `pending`, chưa có `testlaneId` |
+| `data.json` | qa-test-data | Data đã dựng (cũng là ledger để dọn data), case phục vụ (mã Testlane), file upload, phần blocked |
 | `context.md` | `node scripts/qa/kb_context.mjs` (gọi trong qa-requirement-analysis) | Knowledge của các key IA: oracle / cần xác nhận / quan sát / gap |
 | `context.json` | `kb_context.mjs` | Full SHA của snapshot, key, kết quả pull |
 | `ccr.md` | qa-issue-run (P6) | CCR của task, đính vào task và submit ngay khi task `ready-to-deploy` |
-| `results.md` | qa-execute-testcase | Báo cáo execute (= Gate 2 của issue) |
+| `results.md` | qa-execute-testcase | Kết quả execute theo template cố định; Gate 2 cắt phần đầu file này |
+| `bugs.json` | qa-report-bug | BUG Testlane, case (mã Testlane), comment Jira |
 | `timeline.jsonl` | `scripts/issue_timing.py` | Mốc thời gian từng bước làm / chờ (chỉ ghi nối thêm) |
 
 `phase` lần lượt: `init → analyzed → cases-drafted → cases-reviewed → cases-created → gate1 → data-ready → preflight → executing → done → ccr-submitted | ccr-not-needed | ccr-attached → prod-ready → prod-verified (done) | prod-failed | prod-not-run`.
@@ -89,25 +89,27 @@ Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input r
 
 ### Gate 1 — một lần duy nhất
 - **Tự qua** khi `Readiness = Ready` và không có câu blocking: ghi `decisions.md` "Gate 1: auto-pass (Ready)", `gate1 = auto-pass`, đi tiếp không báo. Assumption đang dùng không bị bỏ qua: chúng hiện ở Gate 2 để người dùng thấy (im lặng = đồng ý).
-- **Còn câu blocking** → gửi **một** tin **cho người dùng trong chat**, gom tất cả issue trong lượt. Skill **không tự gửi cho PO/Dev** (không comment Jira, không nhắn ở đâu khác): người dùng tự quyết gửi câu nào, gửi qua đâu, rồi dán câu trả lời lại.
+- **Còn câu blocking** → gửi **một** tin **cho người dùng trong chat**, gom tất cả issue trong lượt. Tin có sẵn bản nháp comment gửi Dev (tiếng Anh, chỉ Q và A, format `qa-report-bug` mục 4) sinh từ các dòng chưa trả lời của `decisions.md`. Skill **chỉ đăng comment Jira khi người dùng duyệt đúng bản nháp** ("post"/"đăng", có thể chỉ một số issue); không gửi Dev qua kênh nào khác.
   ```
-  ## Gate 1 — cần trả lời (đúng/sai là đủ)
-  ### <KEY> <title> — Readiness: Partially Ready · Testlane task <id>, N case (K case chờ Q, chưa tạo) · reviewer đã sửa M mục
+  ## Gate 1 — <KEY>, <KEY>
+  **Cần bạn:** duyệt comment gửi Dev ("post" / sửa gì), hoặc tự trả lời Q (đúng/sai là đủ).
+  ### <KEY> <title> — Readiness: Partially Ready · task <id>: N case, K chờ Q · reviewer sửa M mục
   Vấn đề / Dev giải quyết / Cần kiểm thử   (3 dòng, chép nguyên mục 1 của analysis.md)
-  | Scope ref | Case |   (output của lint_cases.mjs, để người dùng thấy độ phủ mà không phải mở từng case)
-  | Mã | Câu hỏi | Đề xuất | Case chờ |
-  ### Assumption đang dùng (không cần trả lời nếu đồng ý)
-  | Mã | Giả định | Case dựa vào |
+  | Scope ref | Case |   (output của lint_cases.mjs, dùng mã Testlane; case chưa tạo ghi D07 (chờ Q1))
+  Case chờ: Q1 → D07, D08 · Q2 → D09
+  #### Comment gửi Dev (bản nháp)
+  (khối `qa-report-bug` mục 4, nguyên văn sẽ đăng)
   ```
+  Không lặp lại bảng Q/A trong tin: câu hỏi và assumption chỉ hiện một lần, trong bản nháp.
   `gate1 = waiting`. Mọi case còn lại đều mang mã `Q` → task `waiting-for-dev`; còn case chạy được thì giữ `in-progress`. **Không đứng chờ:** case **không** mang mã `Q` nào đi tiếp P3–P5 bình thường; chỉ case mang mã `Q` chưa trả lời bị giữ lại.
-- **Khi người dùng trả lời** (có thể vào bất kỳ lúc nào): ghi câu trả lời vào `decisions.md`; người dùng sửa BR/IA/scope hay case (không chỉ trả lời Q) → ghi bài học (`.claude/qa-common.md` mục "Tự học"); đáp án khớp đề xuất → bỏ giữ; khác → gọi `qa-gen-testcase` sửa **đúng** các case mang mã đó (update/skipped/thêm lẻ). Case `pending` của câu `Q` được tạo lên Testlane lúc này, theo đáp án. Rồi dựng data + execute bổ sung chỉ cho các case đó. Người dùng phản đối một assumption → xử lý y như câu `Q` sai đề xuất.
+- **Khi người dùng trả lời** (có thể vào bất kỳ lúc nào): ghi câu trả lời vào `decisions.md`; người dùng sửa BR/IA/scope hay case (không chỉ trả lời Q) → ghi bài học (`.claude/qa-common.md` mục "Tự học"); đáp án khớp đề xuất → bỏ giữ; khác → gọi `qa-gen-testcase` sửa **đúng** các case mang mã đó (update/skipped/thêm lẻ). Case `pending` của câu `Q` được tạo lên Testlane lúc này, theo đáp án. Rồi dựng data + execute bổ sung chỉ cho các case đó. Người dùng phản đối một assumption → xử lý y như câu `Q` sai đề xuất. Dev trả lời trên Jira → `qa-report-bug` mục 4 đọc comment mới và ghi vào `decisions.md`.
 - Không có câu trả lời tới lúc Gate 2 → các case đó để `not-run`, liệt kê ở Gate 2.
 
 ### P3 — Dựng data
-Gọi agent `qa-test-data` (prompt: `<KEY>`, `runs/<KEY>/`, title issue nguyên văn, server Playwright + run-id khi chạy song song). Không duyệt Data Plan lại (Gate 1 đã qua), trừ khi plan cần sửa tài nguyên dùng chung đang bị lượt khác giữ. Ghi `data.json` + `ledger.md`. `phase = data-ready`.
+Gọi agent `qa-test-data` (prompt: `<KEY>`, `runs/<KEY>/`, title issue nguyên văn, server Playwright + run-id khi chạy song song). Không duyệt Data Plan lại (Gate 1 đã qua), trừ khi plan cần sửa tài nguyên dùng chung đang bị lượt khác giữ. Ghi `data.json`. `phase = data-ready`.
 
 ### P4 — Preflight (gom một lần cho mọi issue)
-Gọi agent `qa-execute-testcase` ở **chế độ preflight** cho từng issue (prompt: "CHỈ chạy mục 0 Preflight + mục 2, không chạy case, trả danh sách việc cần người dùng"). Gom kết quả mọi issue → **một** tin cho người dùng nếu có việc cần làm (login/2FA, đổi config môi trường, xác nhận bản đã deploy). Issue nào không cần gì thì vào P5 ngay; issue còn chờ việc thì chỉ case phụ thuộc chờ.
+Gọi agent `qa-execute-testcase` ở **chế độ preflight** cho từng issue (prompt: "CHỈ chạy mục 0 Preflight + mục 2, không chạy case, trả danh sách việc cần người dùng"). Gom kết quả mọi issue → **một** tin cho người dùng nếu có việc cần làm (login/2FA, đổi config môi trường, xác nhận bản đã deploy), dạng `## Preflight — <KEY>, <KEY>` + `**Cần bạn:**` + bảng `| Issue | Việc cần làm | Case bị chặn |`. Issue nào không cần gì thì vào P5 ngay; issue còn chờ việc thì chỉ case phụ thuộc chờ.
 
 ### P5 — Execute
 Gọi agent `qa-execute-testcase` cho mỗi issue, prompt ghi đủ:
@@ -116,7 +118,7 @@ Gọi agent `qa-execute-testcase` cho mỗi issue, prompt ghi đủ:
 - Case đang bị giữ chờ câu `Q` → không chạy.
 - Nhắc: evidence ở `evidence/<KEY>/`; không đính ảnh Testlane, không sửa notes task, không comment Jira; không tự tạo bug; không xoá test data; luôn khôi phục thay đổi tạm thời; chỉ dừng cả lượt khi môi trường sai.
 - Report cuối phải có output của `R finish`.
-Agent ghi `results.md`, đối chiếu status case với Testlane và đặt status task cuối lượt (file đồng bộ, mục 1–3). Câu hỏi đổi setup phát sinh giữa chừng → agent đưa lên đầu báo cáo; skill **chuyển ngay** cho người dùng (không đợi các issue khác xong). `phase = done`.
+Agent ghi `results.md`, đối chiếu status case với Testlane và đặt status task cuối lượt (file đồng bộ, mục 1–3). Câu hỏi đổi setup phát sinh giữa chừng → agent ghi thành `Q` trong `decisions.md` và đưa mã lên đầu báo cáo; skill **chuyển ngay** cho người dùng (không đợi các issue khác xong) dạng `## Câu hỏi — <KEY>` + `**Cần bạn:** trả lời Q3` + dòng Q3 (câu hỏi, đề xuất, case chờ). `phase = done`.
 - **Có case `failed`:** lượt execute của issue nào xong là **ngay lúc đó** hiện case lỗi trong chat và hỏi có tạo BUG trên Testlane không (`qa-report-bug` mục 3A), không đợi issue khác hay Gate 2. Trong lúc chờ trả lời, các bước khác vẫn chạy. QA chọn bug nào thì tạo bug đó.
 
 ### Dev báo đã fix (người dùng nói trong chat)
@@ -145,21 +147,20 @@ Sau P6 → gọi agent `qa-prod-verify` chế độ **author** (prompt: key, `ru
 Người dùng báo "đã deploy PROJ-123, PROJ-124" → gọi `qa-prod-verify` chế độ **verify** với **cả danh sách** một lần (runner gộp spec, bỏ trùng, chạy song song). Pass hết → agent đặt `done` (CCR đã submit ở P6). Còn fail → `waiting-for-dev`. Task chưa có P6–P7 → làm trước rồi verify. `phase = prod-verified` (= done) / `prod-failed` / `prod-not-run` (chưa kết luận: thiếu fixture/session — task giữ `ready-to-deploy`).
 
 ### Gate 2 — báo cáo cuối
-Đầu báo cáo mỗi issue có dòng `Testlane: N case khớp, M ghi bù, K giữ theo người dùng; task <id> → <status>`. Người dùng trả lời review render / quyết định case → cập nhật case đó rồi tính lại status task.
-Một tin, gom mọi issue:
+Một tin, gom mọi issue. Phần kết quả **chép nguyên** từ `results.md` (template ở `qa-execute-testcase` mục "Báo cáo cuối"), không viết lại:
 ```
 ## Gate 2 — <KEY>, <KEY>
-### <KEY> <title> — Vấn đề / Dev giải quyết / Cần kiểm thử (3 dòng, chép nguyên mục 1 của analysis.md; mỗi issue một khối)
-| Issue | passed | failed | blocked | skipped | not-run (chờ Q / chờ review render) |
-### Review render (cần nhìn) — TC → evidence/<KEY>/render-review/<file>.png → điều cần nhìn
-### Failed — case, BUG Testlane đã tạo (hoặc "chưa tạo"); muốn comment Jira cho Dev → `qa-report-bug` 3B
-### expected-unconfirmed — hành vi thực tế đã ghi, chờ PO/Dev
-### Assumption đang dùng (im lặng = đồng ý) — mã A, giả định, case dựa vào; phản đối thì xử lý như câu Q khác đề xuất
-### Câu Q còn mở + case đang chờ
-### Môi trường: lỗi staging cần báo Dev · data giữ lại · thay đổi chưa khôi phục được (từ `R finish`)
-### Bài học: mới ghi trong lượt · `chờ xác nhận` (`lessons.mjs list --unconfirmed`) · đề xuất sửa skill (`--for-skill`, kèm đoạn sửa cụ thể)
+**Cần bạn:** <xem N ảnh render · chọn bug · phản đối assumption nếu sai> | **Không cần làm gì.**
+### <KEY> <title>
+Vấn đề / Dev giải quyết / Cần kiểm thử   (3 dòng, chép nguyên mục 1 của analysis.md)
+(results.md: từ dòng `Run` tới hết mục `### Cần bạn xem`)
+Assumption đang dùng (im lặng = đồng ý): A1 <giả định> · A2 …
+Q còn mở: Q1 → D07, D08 | không
+### Chung
+- Môi trường: lỗi staging cần báo Dev · data giữ lại · thay đổi chưa khôi phục được (từ `R finish`)
+- Bài học: mới ghi trong lượt · `chờ xác nhận` (`lessons.mjs list --unconfirmed`) · đề xuất sửa skill (`--for-skill`, kèm đoạn sửa cụ thể)
 ```
-Báo cáo đầy đủ từng issue ở `runs/<KEY>/results.md` — Gate 2 chỉ tóm tắt và dẫn link.
+Người dùng trả lời review render / quyết định case → cập nhật case đó rồi tính lại status task. Muốn comment bug cho Dev → `qa-report-bug` 3B.
 
 ## Song song (nhiều issue)
 

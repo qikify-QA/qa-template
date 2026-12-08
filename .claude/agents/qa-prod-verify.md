@@ -75,10 +75,11 @@ Input là danh sách task. Chạy tất cả cùng lúc.
 ## Báo cáo (trả về)
 
 ```
-## Production verify — <ngày> — <KEY>, <KEY>
-Preflight: bản build <Last-Modified>, tenant <…>, session OK
+## Production verify — <KEY>, <KEY>
+**Cần bạn:** <việc cụ thể> | **Không cần làm gì.**
+YYYY-MM-DD · preflight: bản build <Last-Modified>, tenant <…>, session OK
 | Task | Spec của task | Regression | Kết luận | Status Testlane |
-### Spec không pass — phân loại + evidence (`evidence/<KEY>/production-<ngày>/`)
+### Spec không pass — phân loại + evidence (`evidence/<KEY>/prod-<YYYY-MM-DD>/`)
 ### Spec not-run — thiếu gì (fixture / session / quyết định của người dùng)
 ### Render cần xem — evidence/<KEY>/render-review/…
 ### Fixture production đã dựng (ID/link) · helper/spec đã sửa

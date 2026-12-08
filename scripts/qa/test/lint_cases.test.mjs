@@ -32,7 +32,7 @@ const DECISIONS = `### Assumptions
 ### Blocking Questions
 Không có.
 `;
-const tc = (n, extra = {}) => ({ internalId: `TC-PROJ-${String(n).padStart(3, '0')}`, scenario: '[Happy] Save name', priority: 'High', steps: ['Nhập tên', 'Lưu'], expected: `Tên ${n} được lưu`, scopeRef: ['BR1'], source: 'AC #1', ...extra });
+const tc = (n, extra = {}) => ({ internalId: `D${String(n).padStart(2, '0')}`, scenario: '[Happy] Save name', priority: 'High', steps: ['Nhập tên', 'Lưu'], expected: `Tên ${n} được lưu`, scopeRef: ['BR1'], source: 'AC #1', ...extra });
 const setup = (key, cases) => {
   const d = path.join(runs, key);
   fs.mkdirSync(d, { recursive: true });
@@ -55,16 +55,16 @@ test('lô hợp lệ: không lỗi, có bảng coverage', () => {
   const r = lint('PROJ-1');
   assert.equal(r.code, 0, r.errors.join('\n'));
   assert.deepEqual(r.errors, []);
-  assert.deepEqual(r.coverage.find(c => c.code === 'BR2').cases, ['TC-PROJ-002']);
+  assert.deepEqual(r.coverage.find(c => c.code === 'BR2').cases, ['D02']);
 });
 
 test('bắt Scope ref lạ, mã A/Q không có, nguồn thiếu, nhãn lạ', () => {
   setup('PROJ-2', [
-    tc(1, { internalId: 'TC-PROJ-001', scopeRef: ['BR9'] }),
+    tc(1, { internalId: 'D01', scopeRef: ['BR9'] }),
     tc(2, { source: '', labels: [] }),
     tc(3, { source: 'A2', codes: ['A2'], labels: ['expected-unconfirmed'] }),
     tc(4, { labels: ['maybe'] }),
-  ].map((c, i) => ({ ...c, internalId: `TC-PROJ-${String(i + 1).padStart(3, '0')}` })));
+  ].map((c, i) => ({ ...c, internalId: `D${String(i + 1).padStart(2, '0')}` })));
   const r = lint('PROJ-2');
   assert.equal(r.code, 1);
   const all = r.errors.join('\n');
@@ -83,14 +83,14 @@ test('bắt sai thứ tự priority, sai số ID, env-blocked không ở cuối'
   ]);
   const all = lint('PROJ-3').errors.join('\n');
   assert.match(all, /sai thứ tự/);
-  assert.match(all, /ID phải là TC-PROJ-003/);
+  assert.match(all, /ID nháp phải là D03/);
   assert.match(all, /env-blocked phải xếp cuối/);
 });
 
 test('cảnh báo case trùng và BR/IA chưa có case, source dựa vào A mà thiếu codes', () => {
   setup('PROJ-4', [tc(1, { expected: 'Lưu OK' }), tc(2, { expected: 'lưu ok', source: 'AC #1, A1' })]);
   const r = lint('PROJ-4');
-  assert.match(r.warnings.join('\n'), /TC-PROJ-002: trùng với TC-PROJ-001/);
+  assert.match(r.warnings.join('\n'), /D02: trùng với D01/);
   assert.match(r.warnings.join('\n'), /BR2: chưa có case/);
   assert.match(r.warnings.join('\n'), /IA1: chưa có case/);
   assert.match(r.errors.join('\n'), /source dựa vào A1 nhưng codes không có A1/);
@@ -137,4 +137,12 @@ test('--analysis: thiếu ticket.md là lỗi, lint case thường chỉ cảnh 
   const r = lint('PROJ-13');
   assert.equal(r.code, 0, r.errors.join('\n'));
   assert.ok(r.warnings.some(w => w.startsWith('ticket.md')));
+});
+
+test('scenario phải mở đầu bằng loại case', () => {
+  setup('PROJ-5', [tc(1, { scenario: 'Save name' }), tc(2, { scenario: '[Smoke] Save', expected: 'khác' }), tc(3, { scenario: '[E2E] Save → list', expected: 'z' })]);
+  const all = lint('PROJ-5').errors.join('\n');
+  assert.match(all, /D01: scenario phải mở đầu bằng loại case/);
+  assert.match(all, /D02: scenario phải mở đầu bằng loại case/);
+  assert.doesNotMatch(all, /D03: scenario/);
 });

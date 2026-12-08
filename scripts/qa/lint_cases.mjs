@@ -13,8 +13,8 @@
  * Mã định nghĩa: dòng bảng bắt đầu bằng `| BR1 |`, `| IA1 |`, `| R1 |` trong analysis.md và `| A1 |`, `| Q1 |`
  * trong decisions.md (đúng format của skill qa-requirement-analysis).
  *
- * Lỗi (exit 1): thiếu field, Scope ref / mã A,Q không tồn tại, nhãn lạ, expected không có nguồn mà không gắn
- * expected-unconfirmed, sai thứ tự priority hoặc số ID, trùng ID.
+ * Lỗi (exit 1): thiếu field, scenario không mở đầu bằng [Loại], Scope ref / mã A,Q không tồn tại, nhãn lạ, expected không có nguồn mà không gắn
+ * expected-unconfirmed, sai thứ tự priority hoặc số ID nháp (D01, D02…), trùng ID.
  * Cảnh báo: BR/IA chưa có case, case trùng (cùng Scope ref + cùng expected), expected/scenario quá dài,
  * case Security/Performance không trỏ tới mã R.
  */
@@ -75,7 +75,7 @@ else {
     for (const code of cited(line)) if (!ticketCodes.has(code)) err(line.match(/BR\d+/)[0], `trỏ tới ${code} nhưng ticket.md không có`);
 }
 
-const prefix = KEY.split('-')[0];
+const TYPES = ['Happy', 'Negative', 'Boundary', 'Validation', 'Edge', 'Regression', 'E2E', 'Security', 'Performance'];
 const seenIds = new Set();
 const byRef = new Map([...scopeCodes].map(c => [c, []]));
 const dupKey = new Map();
@@ -87,8 +87,10 @@ cases.forEach((c, i) => {
   if (!list(c.steps).length) err(id, 'thiếu steps');
   if (seenIds.has(c.internalId)) err(id, 'trùng internalId');
   seenIds.add(c.internalId);
-  const want = `TC-${prefix}-${String(i + 1).padStart(3, '0')}`;
-  if (c.internalId && c.internalId !== want) err(id, `ID phải là ${want} (đánh số sau khi sắp theo priority, liền mạch từ 001)`);
+  const want = `D${String(i + 1).padStart(2, '0')}`;
+  if (c.internalId && c.internalId !== want) err(id, `ID nháp phải là ${want} (đánh số sau khi sắp theo priority, liền mạch từ D01)`);
+  const type = String(c.scenario || '').match(/^\[([A-Za-z0-9]+)\]\s+\S/);
+  if (c.scenario && (!type || !TYPES.includes(type[1]))) err(id, `scenario phải mở đầu bằng loại case: [${TYPES.join('] [')}]`);
 
   if (!(c.priority in RANK)) err(id, `priority "${c.priority}" không hợp lệ (Critical/High/Medium/Low)`);
   const labels = list(c.labels);
