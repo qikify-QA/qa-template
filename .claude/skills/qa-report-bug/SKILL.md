@@ -1,6 +1,6 @@
 ---
 name: qa-report-bug
-description: "Report bugs from an issue's failed cases: (A) right after a test run, show the failed cases to QA in chat and ask whether to create a Testlane BUG, creating only the ones QA picks; (B) when QA asks, post a bug comment on the original Jira issue tagging the Dev, drafted in chat first and posted only after QA approves; (C) when Dev reports a fix, set the Testlane BUG to Done without asking; (D) post the open questions (Q) and assumptions (A) from decisions.md as a Jira comment tagging the Dev, only after QA approves the draft shown at Gate 1. Each bug holds only: title, precondition, steps, actual, expected (citing a BR), evidence images. Use after an execute run with failed cases, or when the user says \"report bug\", \"create bug\", \"tạo bug\", \"log bug to Jira\", \"comment bug for dev\", \"dev fixed <KEY>/<BUG-id>\", \"dev đã fix\", \"gửi câu hỏi cho dev\", \"post Q&A\", \"đăng câu hỏi\"."
+description: "Report bugs from an issue's failed cases: (A) right after a test run, show the failed cases to QA in chat and ask whether to create a Testlane BUG, creating only the ones QA picks; (B) when QA asks, post a bug comment on the original Jira issue tagging the Dev, drafted in chat first and posted only after QA approves; (C) when Dev reports a fix, re-run the bug's cases without asking and set the Testlane BUG to Done only when they pass (still failing → the same BUG stays open, no new BUG); (D) post the open questions (Q) and assumptions (A) from decisions.md as a Jira comment tagging the Dev, only after QA approves the draft shown at Gate 1. Each bug holds only: title, precondition, steps, actual, expected (citing a BR), evidence images. Use after an execute run with failed cases, or when the user says \"report bug\", \"create bug\", \"tạo bug\", \"log bug to Jira\", \"comment bug for dev\", \"dev fixed <KEY>/<BUG-id>\", \"dev đã fix\", \"gửi câu hỏi cho dev\", \"post Q&A\", \"đăng câu hỏi\"."
 ---
 
 # qa-report-bug: Testlane BUG, Jira comment, close BUG when Dev fixes, Q&A comment
@@ -11,7 +11,7 @@ Shared rules: `.claude/qa-common.md`. This skill is the **only** place that crea
 |---|---|---|
 | A. Create Testlane BUG | As soon as an execute run ends with `failed` cases (called by qa-issue-run; don't wait for other issues or Gate 2) | Yes: ask in chat, create the ones QA picks |
 | B. Jira comment + tag Dev | When QA asks | Yes: draft first, post when QA says "post" / "đăng" |
-| C. BUG → Done | When QA reports that Dev fixed it | **No**, don't ask again |
+| C. Re-test → BUG Done | When QA reports that Dev fixed it: Done only after the bug's cases pass again | **No**, don't ask again |
 | D. Jira Q&A comment + tag Dev | Gate 1 has open `Q` or unanswered `A` | Yes: the Gate 1 draft, post when QA says "post" / "đăng" |
 
 ## 1. Collect bugs
@@ -103,13 +103,15 @@ Send QA the draft, ending with: `Post to <KEY>, tagging <Dev name>? (tell me wha
 4. Add to that bug in `runs/<KEY>/bugs.json`: `commentId`, `postedAt`, `dev`.
 5. Tell QA: issue link, comment id, number of bugs posted.
 
-## 3C. Dev reports a fix → BUG Done
+## 3C. Dev reports a fix → re-test → BUG Done
 
-QA (or a Dev message QA pastes) says a bug (`BUG-…`), an issue (`<KEY>`), or "all fixed" is fixed: **don't ask again**.
+QA (or a Dev message QA pastes) says a bug (`BUG-…`), an issue (`<KEY>`), or "all fixed" is fixed: **don't ask again**. A BUG goes `Done` only after its cases pass again, so a fix that didn't work keeps the same bug (and its fix/reopen history) instead of a duplicate.
 1. Find the bugs: by id; by key, every bug in `runs/<KEY>/bugs.json` not yet `Done` (no file → take `bugId` from the task's cases via `list_test_cases`). Can't tell which bug → ask exactly one question.
-2. `update_bug` with `status: "Done"`, change no other field. A bug that already has a Jira issue (created with `reportTo: jira`) has its status owned by Jira: still set it, but tell QA the Jira webhook may overwrite it.
-3. Update `bugs.json` (`status: "Done"`, `doneAt`).
-4. Reply in one line: which bugs are Done. Then the flow re-runs that bug's cases as a "re-run after Dev fix" (`qa-issue-run`).
+2. Mark them `devFixedAt` in `bugs.json` (Testlane status unchanged), and the flow re-runs each bug's cases with their original steps as a "re-run after Dev fix" (`qa-issue-run`).
+3. After the re-run, per bug:
+   - Every case of the bug `passed` → `update_bug` with `status: "Done"`, change no other field; `bugs.json` `status: "Done"`, `doneAt`. A bug that already has a Jira issue (created with `reportTo: jira`) has its status owned by Jira: still set it, but tell QA the Jira webhook may overwrite it.
+   - Any case still `failed` → leave the BUG open (not Done), add `retestFailedAt` + the new actual to `bugs.json`, and show it to QA in chat as "BUG-… still fails after the fix: <actual>". Don't offer a new BUG for that case; QA decides whether to tell Dev (3B).
+4. Reply in one line: which bugs are Done, which still fail.
 
 ## 4. Q&A comment for Dev (D)
 
@@ -137,5 +139,5 @@ Source: `runs/<KEY>/decisions.md`, rows with an empty answer column. `qa-issue-r
 ## Boundaries
 
 - Only **add** new comments. Don't change the issue's description, fields, status, labels or assignee; don't create new Jira bug issues; don't edit other people's comments. Edit your own comment only when QA asks, and show QA first.
-- `report_bug` only after QA picks in 3A. `update_bug` only to set Done in 3C (or edits QA asks for). Don't change case status by hand: `report_bug` marks the case failed itself.
+- `report_bug` only after QA picks in 3A. `update_bug` only to set Done in 3C after the re-test passes (or edits QA asks for). Don't change case status by hand: `report_bug` marks the case failed itself.
 - No credentials, tokens or real customer data in comments or images. An image with sensitive info → tell QA before uploading.

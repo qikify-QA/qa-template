@@ -146,3 +146,36 @@ test('scenario phải mở đầu bằng loại case', () => {
   assert.match(all, /D02: scenario phải mở đầu bằng loại case/);
   assert.doesNotMatch(all, /D03: scenario/);
 });
+
+test('--analysis: AC chỉ nhắc ở Tóm tắt hay Risks thì chưa tính là phủ', () => {
+  const analysis = '### 1. Tóm tắt\nTicket có AC2, C1.\n' + ANALYSIS.replace('| AC #2 |', '| — |').replace('| security |', '| security, liên quan AC2 C1 |');
+  const r = lintAnalysis('PROJ-14', TICKET, analysis);
+  const all = r.errors.join('\n');
+  assert.match(all, /AC2: chưa có BR/);
+  assert.match(all, /C1: chưa có BR/);
+});
+
+test('case thêm sau (added) đi tiếp số cuối, không xét thứ tự priority', () => {
+  const base = [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { priority: 'Medium', scopeRef: ['IA1'] })];
+  setup('PROJ-15', [...base, tc(4, { added: true, expected: 'Tên 4 mới' })]);
+  let r = lint('PROJ-15');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+  setup('PROJ-16', [...base, tc(7, { added: true, expected: 'x' })]);
+  assert.match(lint('PROJ-16').errors.join('\n'), /ID nháp phải là D04 \(case thêm sau/);
+  setup('PROJ-17', [base[0], tc(2, { added: true, expected: 'x' }), tc(3, { priority: 'Medium', scopeRef: ['IA1'] })]);
+  assert.match(lint('PROJ-17').errors.join('\n'), /lô đầu phải đứng trước/);
+});
+
+test('output thường: mỗi lỗi một dòng', () => {
+  setup('PROJ-18', [tc(2), tc(5)]);
+  const r = spawnSync('node', [SCRIPT, 'PROJ-18'], { encoding: 'utf8', env: { ...process.env, QA_RUNS_DIR: runs } });
+  const lines = r.stdout.split('\n');
+  assert.ok(lines.includes('## Lỗi (sửa hết trước khi review)'));
+  assert.ok(lines.filter(l => l.startsWith('- D')).length >= 2);
+});
+
+test('case dropped giữ số ID, không bị lint nội dung', () => {
+  setup('PROJ-19', [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { priority: 'Low', scopeRef: ['BR9'], dropped: true }), tc(4, { priority: 'Medium', scopeRef: ['IA1'] })]);
+  const r = lint('PROJ-19');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+});
