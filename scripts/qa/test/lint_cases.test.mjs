@@ -146,3 +146,51 @@ test('scenario phải mở đầu bằng loại case', () => {
   assert.match(all, /D02: scenario phải mở đầu bằng loại case/);
   assert.doesNotMatch(all, /D03: scenario/);
 });
+
+const MATRIX = `| V1 | Image effect | none, grayscale, sepia, blur | BR1 | mỗi giá trị | probe staging — dropdown Effect |
+| V2 | Shape | circle, square, heart | BR1 | đại diện: square — cùng hàm crop (comment Dev 2026-12-01) | qa-knowledge KB-9 |
+| K1 | decision | effect=blur + shape=heart | BR1 | Blur giữ viền heart |
+`;
+const setupMatrix = (key, cases, matrix = MATRIX) => {
+  setup(key, cases);
+  const f = path.join(runs, key, 'analysis.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('### 3. Impacted Areas', matrix + '### 3. Impacted Areas'));
+};
+
+test('ma trận cấu hình: phủ đủ mọi giá trị, đại diện và kết hợp thì qua', () => {
+  setupMatrix('PROJ-20', [
+    tc(1, { values: ['V1=*', 'V2=square'] }),
+    tc(2, { scenario: '[Edge] Blur on heart', expected: 'Viền giữ nguyên', values: ['K1'] }),
+    tc(3, { scenario: '[Boundary] Name 50/51 chars', expected: '51 bị chặn' }),
+    tc(4, { scenario: '[Validation] Empty name', expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }),
+  ]);
+  const r = lint('PROJ-20');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+  assert.deepEqual(r.configCoverage[0].values.map(v => v.cases), [['D01'], ['D01'], ['D01'], ['D01']]);
+  assert.equal(r.configCoverage[1].values.find(v => v.value === 'heart').required, false);
+});
+
+test('ma trận cấu hình: giá trị chưa có case, kết hợp chưa có case là lỗi; thiếu Boundary là cảnh báo', () => {
+  setupMatrix('PROJ-21', [tc(1, { values: ['V1=sepia', 'V2=square'] }), tc(2, { expected: 'x', values: ['V1=glow'] })]);
+  const r = lint('PROJ-21');
+  assert.equal(r.code, 1);
+  const all = r.errors.join('\n');
+  assert.match(all, /V1: giá trị "none"/);
+  assert.match(all, /V1: giá trị "blur"/);
+  assert.match(all, /không có giá trị "glow"/);
+  assert.match(all, /K1: decision/);
+  assert.doesNotMatch(all, /V2: giá trị "heart"/);
+  assert.match(r.warnings.join('\n'), /BR1: ràng buộc "max 50"/);
+});
+
+test('ma trận cấu hình: danh sách không đủ, đại diện không lý do là lỗi', () => {
+  setupMatrix('PROJ-22', [tc(1)], `| V1 | Effect | sepia, blur, … | BR1 | mỗi giá trị | probe |
+| V2 | Shape | circle, square | BR1 | đại diện: square — | probe |
+| V3 | Font | a | BR9 | mỗi giá trị | |
+`);
+  const all = lint('PROJ-22').errors.join('\n');
+  assert.match(all, /V1: liệt kê đủ/);
+  assert.match(all, /V2: gộp "đại diện" phải ghi lý do/);
+  assert.match(all, /V3: thiếu nguồn/);
+  assert.match(all, /V3: trỏ tới BR9/);
+});

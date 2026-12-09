@@ -32,13 +32,13 @@ Không đọc skill, Jira, Testlane. Lỗi cấu trúc và độ phủ AC → BR
 | # | Kiểm | Lỗi khi |
 |---|---|---|
 | 4 | Expected đúng nguồn | Expected nói điều mà `source` (dòng BR, `kb_id`, comment) không nói; dùng item "Quan sát"/`KNOWN_DEFECT` làm expected; case không có nguồn thật mà thiếu `expected-unconfirmed` |
-| 5 | Đủ điều kiện của BR | Một điều kiện/ràng buộc ghi trong BR (cột Ràng buộc) không có case nào kiểm, hoặc một vế của expected bị bỏ |
+| 5 | Đủ điều kiện và kỹ thuật | Một điều kiện/ràng buộc ghi trong BR không có case nào kiểm, hoặc một vế của expected bị bỏ. Theo bảng kích hoạt `.claude/skills/qa-gen-testcase/references/test-techniques.md`: BR có biến nhiều giá trị (option, filter, effect, role, plan…) mà không có dòng `V`, hoặc dòng `V` thiếu giá trị so với nguồn (UI ghi trong context, knowledge); gộp `đại diện` không có nguồn; ≥ 2 điều kiện / có trạng thái mà không có `K`; ngưỡng thiếu dưới/đúng/trên; input khớp checklist đoán lỗi mà bỏ qua |
 | 6 | Trong scope | Case kiểm phần ở Out of Scope, hoặc regression không có đường ảnh hưởng ở IA |
-| 7 | Không trùng | Hai case cùng điều kiện, chỉ khác data không đổi kết quả |
+| 7 | Không trùng | Hai case cùng điều kiện, chỉ khác data không đổi kết quả (giá trị khác nhau của một biến `V` hay dòng `K` khác nhau **không** tính là trùng) |
 | 8 | Nhãn và mã | Case dựa vào giả định mà thiếu mã `A`; case phụ thuộc câu chưa trả lời mà thiếu mã `Q`; `env-blocked` cho case chỉ có một vế không kiểm được |
 | 9 | Chạy được | Step thiếu dữ liệu/điều kiện để người khác làm theo, hoặc expected không verify được (vd "hiển thị đúng") |
 
-**Không** báo: văn phong, độ dài, cách đặt tên, đề xuất thêm loại case (security/perf/boundary) không có `R` hay ràng buộc trong analysis, "nên test thêm cho chắc". Không đề xuất BR, IA hay case mới nếu không chỉ ra được dòng ticket, item knowledge hay `affects` mà nó dựa vào.
+**Không** báo: văn phong, độ dài, cách đặt tên, đề xuất thêm loại case (security/perf/boundary) không có `R` hay ràng buộc trong analysis, "nên test thêm cho chắc". Không đề xuất BR, IA hay case mới nếu không chỉ ra được dòng ticket, item knowledge hay `affects` mà nó dựa vào. Riêng điều 5: dòng `V`/`K`/case biên thiếu thì đề xuất được, căn cứ là dòng BR + bảng kích hoạt (`op: add-analysis`, `section: V`/`K`).
 
 ## Sửa hay hỏi
 

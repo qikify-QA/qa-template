@@ -13,6 +13,12 @@
  * Mã định nghĩa: dòng bảng bắt đầu bằng `| BR1 |`, `| IA1 |`, `| R1 |` trong analysis.md và `| A1 |`, `| Q1 |`
  * trong decisions.md (đúng format của skill qa-requirement-analysis).
  *
+ * Ma trận cấu hình: dòng `| V1 | <biến> | <giá trị, giá trị…> | BR2 | <phủ> | <nguồn danh sách> |` trong analysis.md.
+ * Cột "phủ" = `mỗi giá trị` (mặc định) hoặc `đại diện: a, b — <lý do + nguồn>`. Case khai `values: ["V1=sepia"]`
+ * (hoặc `V1=*` = case chạy lần lượt mọi giá trị). Giá trị phải phủ mà không case nào khai là LỖI, không phải cảnh báo.
+ * Kết hợp / chuyển trạng thái: dòng `| K1 | decision|state|pairwise | <điều kiện> | BR2 | <kết quả> |`; case khai `values: ["K1"]`.
+ * Mỗi K phải có case (lỗi). BR có số ở cột Ràng buộc (min/max/≤/giới hạn) mà không có case [Boundary] → cảnh báo.
+ *
  * Lỗi (exit 1): thiếu field, scenario không mở đầu bằng [Loại], Scope ref / mã A,Q không tồn tại, nhãn lạ, expected không có nguồn mà không gắn
  * expected-unconfirmed, sai thứ tự priority hoặc số ID nháp (D01, D02…), trùng ID.
  * Cảnh báo: BR/IA chưa có case, case trùng (cùng Scope ref + cùng expected), expected/scenario quá dài,
@@ -47,6 +53,44 @@ const defined = (text, prefixes) => {
 const scope = defined(read('analysis.md'), ['BR', 'IA', 'R']);
 const dec = defined(read('decisions.md'), ['A', 'Q']);
 const scopeCodes = new Set([...scope.values()].flatMap(s => [...s]));
+
+// Ma trận cấu hình (V): biến → giá trị phải phủ.
+const splitVals = t => String(t || '').split(/[,;]/).map(x => x.replace(/[`*]/g, '').trim()).filter(Boolean);
+const vkey = v => v.toLowerCase();
+const matrix = new Map();
+const matrixErrors = [];
+for (const line of (read('analysis.md') || '').split('\n')) {
+  const m = line.match(/^\|\s*\**(V\d+)\**\s*\|(.*)\|\s*$/);
+  if (!m) continue;
+  const [name = '', valsText = '', br = '', mode = '', src = ''] = m[2].split('|').map(x => x.trim());
+  const values = splitVals(valsText);
+  const v = { code: m[1], name, values, br: [...br.matchAll(/BR\d+/g)].map(x => x[0]), mode, src, required: values, rep: false };
+  if (!values.length || /…|\.\.\.|\betc\b|v\.v|\bvân vân\b|\bcác loại\b|\bvd\b|\be\.g\./i.test(valsText))
+    matrixErrors.push([m[1], 'liệt kê đủ từng giá trị (không "…", "etc", "vd"); lấy từ UI/API staging hoặc knowledge']);
+  if (!src) matrixErrors.push([m[1], 'thiếu nguồn danh sách giá trị (probe staging — <chỗ>, qa-knowledge <kb_id>, AC…)']);
+  if (!v.br.length) matrixErrors.push([m[1], 'thiếu BR mà biến này thuộc về']);
+  const rep = mode.match(/^(?:đại diện|dai dien|rep)\s*:\s*([^—]*?)\s*(?:—|--)\s*(.*)$/i);
+  if (rep) {
+    v.rep = true;
+    v.required = splitVals(rep[1]);
+    if (!rep[2].trim()) matrixErrors.push([m[1], 'gộp "đại diện" phải ghi lý do + nguồn (vì sao các giá trị cho cùng kết quả)']);
+    for (const r of v.required) if (!values.some(x => vkey(x) === vkey(r))) matrixErrors.push([m[1], `giá trị đại diện "${r}" không có trong danh sách`]);
+    if (!v.required.length) matrixErrors.push([m[1], 'gộp "đại diện" nhưng không nêu giá trị đại diện']);
+  } else if (/^(?:đại diện|dai dien|rep)\b/i.test(mode)) matrixErrors.push([m[1], 'cột phủ phải là "mỗi giá trị" hoặc "đại diện: a, b — <lý do + nguồn>"']);
+  matrix.set(m[1], v);
+}
+const combos = new Map();
+for (const line of (read('analysis.md') || '').split('\n')) {
+  const m = line.match(/^\|\s*\**(K\d+)\**\s*\|(.*)\|\s*$/);
+  if (!m) continue;
+  const [kind = '', cond = '', br = '', expect = ''] = m[2].split('|').map(x => x.trim());
+  const k = { code: m[1], kind: kind.toLowerCase(), cond, br: [...br.matchAll(/BR\d+/g)].map(x => x[0]), cases: [] };
+  if (!['decision', 'state', 'pairwise'].includes(k.kind)) matrixErrors.push([m[1], 'loại phải là decision / state / pairwise']);
+  if (!cond) matrixErrors.push([m[1], 'thiếu điều kiện kết hợp / chuyển trạng thái']);
+  if (!k.br.length) matrixErrors.push([m[1], 'thiếu BR']);
+  if (!expect) matrixErrors.push([m[1], 'thiếu kết quả mong đợi (hoặc mã A/Q)']);
+  combos.set(m[1], k);
+}
 const decCodes = new Set([...dec.values()].flatMap(s => [...s]));
 
 const LABELS = new Set(['expected-unconfirmed', 'env-blocked']);
@@ -57,6 +101,10 @@ const errors = [];
 const warnings = [];
 const err = (id, msg) => errors.push(`${id}: ${msg}`);
 const warn = (id, msg) => warnings.push(`${id}: ${msg}`);
+
+for (const [code, msg] of matrixErrors) err(code, msg);
+for (const v of [...matrix.values(), ...combos.values()]) for (const b of v.br) if (!scope.get('BR').has(b)) err(v.code, `trỏ tới ${b} nhưng analysis.md không có`);
+const hits = new Map([...matrix.values()].map(v => [v.code, new Map(v.values.map(x => [vkey(x), []]))]));
 
 if (!scopeCodes.size) err('analysis.md', 'không đọc được mã BR/IA/R nào (thiếu file hoặc bảng không bắt đầu bằng `| BR1 |`)');
 
@@ -116,27 +164,73 @@ cases.forEach((c, i) => {
   for (const m of source.matchAll(/\b([AQ]\d+)\b/g)) if (!codes.includes(m[1])) err(id, `source dựa vào ${m[1]} nhưng codes không có ${m[1]}`);
   if (codes.some(q => q.startsWith('Q')) && !labels.includes('expected-unconfirmed')) err(id, 'case mang mã Q phải gắn expected-unconfirmed');
 
+  const vals = list(c.values);
+  for (const pv of vals) {
+    if (/^K\d+$/.test(pv)) {
+      const k = combos.get(pv);
+      if (!k) err(id, `${pv} không có trong bảng kết hợp/trạng thái của analysis.md`);
+      else if (!k.cases.includes(c.internalId || id)) k.cases.push(c.internalId || id);
+      continue;
+    }
+    const m = pv.match(/^(V\d+)\s*=\s*(.+)$/);
+    if (!m) { err(id, `values "${pv}" phải dạng V1=<giá trị>, V1=* hoặc K1`); continue; }
+    const v = matrix.get(m[1]);
+    if (!v) { err(id, `${m[1]} không có trong ma trận cấu hình của analysis.md`); continue; }
+    const want = m[2].trim() === '*' ? v.values : [m[2].trim()];
+    for (const x of want) {
+      const h = hits.get(v.code).get(vkey(x));
+      if (!h) err(id, `${v.code} không có giá trị "${x}" (danh sách: ${v.values.join(', ')})`);
+      else if (!h.includes(c.internalId || id)) h.push(c.internalId || id);
+    }
+    if (v.br.length && !refs.some(r => v.br.includes(r))) warn(id, `khai ${v.code} nhưng Scope ref không có ${v.br.join('/')}`);
+  }
+
   const tag = String(c.scenario || '').match(/^\[(Security|Performance)\]/);
   if (tag && !refs.some(r => /^R\d+$/.test(r))) warn(id, `case [${tag[1]}] nên trỏ tới một mã R trong Risks`);
   if (String(c.expected || '').length > 220) warn(id, 'expected dài, viết lại ngắn gọn (một câu/cụm, verify được ngay)');
   if (String(c.scenario || '').length > 90) warn(id, 'scenario dài, dùng cụm từ ngắn');
-  const k = `${[...refs].sort().join(',')}|${norm(c.expected)}`;
+  const k = `${[...refs].sort().join(',')}|${[...vals].sort().join(',')}|${norm(c.expected)}`;
   if (dupKey.has(k)) warn(id, `trùng với ${dupKey.get(k)} (cùng Scope ref, cùng expected) — gộp hoặc bỏ`);
   else dupKey.set(k, c.internalId || id);
 });
 if (!ONLY_ANALYSIS) for (const code of [...scope.get('BR'), ...scope.get('IA')]) if (!byRef.get(code).length) warn(code, 'chưa có case nào (ghi lý do trong báo cáo nếu cố ý: env, out of scope, gộp vào case khác)');
 
+if (!ONLY_ANALYSIS) for (const v of matrix.values()) for (const x of v.required) {
+  const h = hits.get(v.code).get(vkey(x));
+  if (h && !h.length) err(v.code, `giá trị "${x}" (${v.name}) chưa có case nào — thêm case hoặc khai vào values của case chạy chung`);
+}
+
+if (!ONLY_ANALYSIS) for (const k of combos.values()) if (!k.cases.length) err(k.code, `${k.kind} "${k.cond}" chưa có case nào`);
+// Boundary: BR có ràng buộc số mà không có case [Boundary].
+const brRows = new Map((read('analysis.md') || '').split('\n').filter(l => /^\|\s*\**BR\d+/.test(l)).map(l => [l.match(/BR\d+/)[0], l.split('|')[3] || '']));
+if (!ONLY_ANALYSIS) for (const [br, cons] of brRows)
+  if (/\b(min|max|tối đa|tối thiểu|giới hạn|limit)\b|[≤≥<>]\s*\d|\d+\s*(ký tự|chars?|MB|KB|px|files?|items?)/i.test(cons)
+      && !cases.some(c => /^\[Boundary\]/.test(c.scenario || '') && list(c.scopeRef).includes(br)))
+    warn(br, `ràng buộc "${cons.trim()}" có ngưỡng mà chưa có case [Boundary] (dưới / đúng / trên ngưỡng)`);
+
 const coverage = [...byRef.entries()].map(([code, ids]) => ({ code, cases: ids }));
+const configCoverage = [...matrix.values()].map(v => ({ code: v.code, name: v.name, mode: v.rep ? 'đại diện' : 'mỗi giá trị',
+  values: v.values.map(x => ({ value: x, required: v.required.some(r => vkey(r) === vkey(x)), cases: hits.get(v.code).get(vkey(x)) })) }));
 if (args.includes('--json')) {
-  console.log(JSON.stringify({ key: KEY, cases: cases.length, errors, warnings, coverage }, null, 2));
+  console.log(JSON.stringify({ key: KEY, cases: cases.length, errors, warnings, coverage, configCoverage, combos: [...combos.values()].map(({ code, kind, cond, cases }) => ({ code, kind, cond, cases })) }, null, 2));
 } else {
-  if (ONLY_ANALYSIS) console.log(`# Lint analysis — ${KEY}: ${ticketCodes.size} AC/C, ${errors.length} lỗi, ${warnings.length} cảnh báo`);
+  const out = [];
+  if (ONLY_ANALYSIS) out.push(`# Lint analysis — ${KEY}: ${ticketCodes.size} AC/C, ${errors.length} lỗi, ${warnings.length} cảnh báo`);
   else {
-    console.log(`# Lint test case — ${KEY}: ${cases.length} case, ${errors.length} lỗi, ${warnings.length} cảnh báo`, '');
-    console.log('| Scope ref | Case |', '\n|---|---|');
-    for (const { code, cases: ids } of coverage) console.log(`| ${code} | ${ids.join(', ') || '—'} |`);
+    out.push(`# Lint test case — ${KEY}: ${cases.length} case, ${errors.length} lỗi, ${warnings.length} cảnh báo`, '', '| Scope ref | Case |', '|---|---|');
+    for (const { code, cases: ids } of coverage) out.push(`| ${code} | ${ids.join(', ') || '—'} |`);
+    if (configCoverage.length) {
+      out.push('', '| Biến cấu hình | Giá trị | Case |', '|---|---|---|');
+      for (const v of configCoverage) for (const x of v.values)
+        out.push(`| ${v.code} ${v.name} | ${x.value} | ${x.cases.join(', ') || (x.required ? '— (THIẾU)' : '— (gộp đại diện)')} |`);
+    }
+    if (combos.size) {
+      out.push('', '| Kết hợp / trạng thái | Điều kiện | Case |', '|---|---|---|');
+      for (const k of combos.values()) out.push(`| ${k.code} ${k.kind} | ${k.cond} | ${k.cases.join(', ') || '— (THIẾU)'} |`);
+    }
   }
-  if (errors.length) console.log('', '## Lỗi (sửa hết trước khi review)', ...errors.map(e => `- ${e}`));
-  if (warnings.length) console.log('', '## Cảnh báo', ...warnings.map(w => `- ${w}`));
+  if (errors.length) out.push('', '## Lỗi (sửa hết trước khi review)', ...errors.map(e => `- ${e}`));
+  if (warnings.length) out.push('', '## Cảnh báo', ...warnings.map(w => `- ${w}`));
+  console.log(out.join('\n'));
 }
 process.exit(errors.length ? 1 : 0);
