@@ -6,7 +6,7 @@
  *   node scripts/qa/make_image.mjs <kind> --out test-data/<thư mục mục đích>/<tên>.<png|jpg|webp> [tuỳ chọn]
  *       Chỉ chạy khi người dùng đã đồng ý tạo file (test-data/README.md, mục Quy tắc).
  *       --out nằm trong kho test-data/ theo mục đích (photo/, layout/, file-size/large/…), không theo mã issue;
- *       file đã có thì không ghi đè. Đạt kiểm tra thì tự thêm một dòng vào Index của test-data/README.md.
+ *       file đã có thì không ghi đè (--force chỉ khi người dùng bảo thay file đó). Đạt kiểm tra thì tự thêm một dòng vào Index của test-data/README.md.
  *       --topic "<chủ đề>" (cột Chủ đề, mặc định theo kind/--subject)  --used <KEY> (cột Đã dùng ở)
  *   node scripts/qa/make_image.mjs check <file...> --expect <kind> [--size WxH] [--edge <như lúc sinh>]
  *       File biên (corrupt, fake-ext, oversize) kiểm lại bằng đúng --edge đã dùng khi sinh, để dùng lại được.
@@ -315,7 +315,7 @@ async function make(kind, o) {
   if (!out.startsWith(path.join(ROOT, 'test-data') + path.sep)) throw new Error('--out phải nằm trong test-data/');
   const rel = path.relative(path.join(ROOT, 'test-data'), out).split(path.sep);
   if (rel.length < 2) throw new Error('--out phải nằm trong một thư mục mục đích của test-data/ (vd test-data/photo/…)');
-  if (rel.slice(0, -1).some((d) => /^[A-Za-z][A-Za-z0-9]*-\d+$/.test(d))) throw new Error('--out không đặt theo mã issue: dùng thư mục theo mục đích (test-data/README.md)');
+  if (rel.slice(0, -1).some((d) => /^[A-Z][A-Z0-9]+-\d+$/.test(d))) throw new Error('--out không đặt theo mã issue: dùng thư mục theo mục đích (test-data/README.md)');
   if (fs.existsSync(out) && !o.force) throw new Error(`${path.relative(ROOT, out)} đã có trong kho: dùng lại (check) hoặc đặt tên khác`);
   const ext = path.extname(out).slice(1).toLowerCase();
   if (!MIME[ext]) throw new Error('--out phải có đuôi .png, .jpg, .jpeg hoặc .webp');

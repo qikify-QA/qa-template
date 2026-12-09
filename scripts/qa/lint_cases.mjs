@@ -92,6 +92,8 @@ else {
     for (const code of cited(line)) if (!ticketCodes.has(code)) err(line.match(/BR\d+/)[0], `trỏ tới ${code} nhưng ticket.md không có`);
 }
 
+// Lô nháp viết trước khi đổi sang mã D01 (TC-PROJ-001, scenario chưa có [Loại]): vẫn lint theo format cũ, không bắt nhãn loại.
+const LEGACY = /^TC-[A-Za-z0-9]+-\d{3}$/.test(String(cases[0]?.internalId || ''));
 const TYPES = ['Happy', 'Negative', 'Boundary', 'Validation', 'Edge', 'Regression', 'E2E', 'Security', 'Performance'];
 const seenIds = new Set();
 const byRef = new Map([...scopeCodes].map(c => [c, []]));
@@ -105,16 +107,16 @@ cases.forEach((c, i) => {
   if (!list(c.steps).length) err(id, 'thiếu steps');
   if (seenIds.has(c.internalId)) err(id, 'trùng internalId');
   seenIds.add(c.internalId);
-  const want = `D${String(i + 1).padStart(2, '0')}`;
+  const want = LEGACY ? `TC-${KEY.split('-')[0]}-${String(i + 1).padStart(3, '0')}` : `D${String(i + 1).padStart(2, '0')}`;
   const late = c.added === true;
   if (late) lateSeen = true;
   else if (lateSeen) err(id, 'case của lô đầu phải đứng trước mọi case `added` (thêm sau)');
   if (c.internalId && c.internalId !== want)
-    err(id, late ? `ID nháp phải là ${want} (case thêm sau đi tiếp số cuối, không đánh số lại case đã có)` : `ID nháp phải là ${want} (đánh số sau khi sắp theo priority, liền mạch từ D01)`);
-  const type = String(c.scenario || '').match(/^\[([A-Za-z0-9]+)\]\s+\S/);
-  if (c.scenario && (!type || !TYPES.includes(type[1]))) err(id, `scenario phải mở đầu bằng loại case: [${TYPES.join('] [')}]`);
+    err(id, late ? `ID nháp phải là ${want} (case thêm sau đi tiếp số cuối, không đánh số lại case đã có)` : `ID nháp phải là ${want} (đánh số sau khi sắp theo priority, liền mạch từ ${LEGACY ? '001' : 'D01'})`);
 
   if (c.dropped) return; // case thừa sau khi Q được trả lời: giữ chỗ số ID, không tạo lên Testlane, không lint nội dung
+  const type = String(c.scenario || '').match(/^\[([A-Za-z0-9]+)\]\s+\S/);
+  if (!LEGACY && c.scenario && (!type || !TYPES.includes(type[1]))) err(id, `scenario phải mở đầu bằng loại case: [${TYPES.join('] [')}]`);
   if (!(c.priority in RANK)) err(id, `priority "${c.priority}" không hợp lệ (Critical/High/Medium/Low)`);
   const labels = list(c.labels);
   const codes = list(c.codes);

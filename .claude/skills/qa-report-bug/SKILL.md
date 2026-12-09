@@ -12,12 +12,12 @@ Shared rules: `.claude/qa-common.md`. This skill is the **only** place that crea
 | A. Create Testlane BUG | As soon as an execute run ends with `failed` cases (called by qa-issue-run; don't wait for other issues or Gate 2) | Yes: ask in chat, create the ones QA picks |
 | B. Jira comment + tag Dev | When QA asks | Yes: draft first, post when QA says "post" / "đăng" |
 | C. Re-test → BUG Done | When QA reports that Dev fixed it: Done only after the bug's cases pass again | **No**, don't ask again |
-| D. Jira Q&A comment + tag Dev | Gate 1 has open `Q` or unanswered `A` | Yes: the Gate 1 draft, post when QA says "post" / "đăng" |
+| D. Jira Q&A comment + tag Dev | Unsent open `Q` or unanswered `A` (Gate 1, or a short message when Gate 1 auto-passes) | Yes, always (also for assumptions only): post when QA says "post" / "đăng" |
 
 ## 1. Collect bugs
 
 Input: issue key, optionally a list of cases (Testlane ids). Read:
-- `runs/<KEY>/results.md` (Failed section), `testcases.draft.json` (preconditions, steps, expected, `scopeRef`, `source`), `testcases.json` (real status), `analysis.md` (BR table), `evidence/<KEY>/`.
+- `runs/<KEY>/results.md` (`### Bug drafts`), `testcases.draft.json` (preconditions, steps, expected, `scopeRef`, `source`), `testcases.json` (real status), `analysis.md` (BR table), `evidence/<KEY>/`.
 - No local files: read the cases from Testlane (`list_test_cases` by task) and their `actualResult`.
 
 Picking bugs:
@@ -115,7 +115,7 @@ QA (or a Dev message QA pastes) says a bug (`BUG-…`), an issue (`<KEY>`), or "
 
 ## 4. Q&A comment for Dev (D)
 
-Source: `runs/<KEY>/decisions.md`, rows with an empty answer column. `qa-issue-run` puts the draft in Gate 1; called alone, show the draft the same way. The comment holds **only** the Q and A report, in English: no greeting, no context, no case ids, no internal codes for sources (`AC2`, `kb_id`): write the source in plain words or leave it out.
+Source: `runs/<KEY>/decisions.md`, `Q` and `A` rows with an empty answer column **whose code is not yet in `qaComments[].codes` of `runs/<KEY>/state.json`** (never resend a code). `qa-issue-run` shows the draft at Gate 1, or in a short `## Assumption — <KEY>` message when Gate 1 auto-passes but unsent `A` remain; called alone, show the draft the same way. **Always ask before posting**, including an assumptions-only comment. The comment holds **only** the Q and A report, in English: no greeting, no context, no case ids, no internal codes for sources (`AC2`, `kb_id`): write the source in plain words or leave it out.
 
 ```
 @<Dev>
@@ -131,9 +131,9 @@ Source: `runs/<KEY>/decisions.md`, rows with an empty answer column. `qa-issue-r
 - A1: <assumption>
 - A2: …
 ```
-- Keep the `Q`/`A` codes from `decisions.md` so the Dev's answer maps back. No `Q` → only the Assumptions block; no unanswered row → nothing to send.
+- Keep the `Q`/`A` codes from `decisions.md` so the Dev's answer maps back. No `Q` → only the Assumptions block (still asked first); no unsent row → nothing to send.
 - Rendering and indentation as section 2. Dev to tag: as in section 2. Ask: `Post to <KEY>, tagging <Dev name>? (tell me what to change, or "post")`; never post a draft QA has not approved as shown.
-- Posting: `addOrEditJiraIssueComment`, `contentFormat: "html"`, same mention/heading HTML as 3B, each question `<p><strong>Q1: …</strong></p><ul><li><p>Proposed: …</p></li></ul>`, assumptions one `<ul>`. Then record `qaComment: {commentId, postedAt, dev, codes: [...]}` in `runs/<KEY>/state.json`.
+- Posting: `addOrEditJiraIssueComment`, `contentFormat: "html"`, same mention/heading HTML as 3B, each question `<p><strong>Q1: …</strong></p><ul><li><p>Proposed: …</p></li></ul>`, assumptions one `<ul>`. Then append `{commentId, postedAt, dev, codes: [...]}` to `qaComments` in `runs/<KEY>/state.json`. QA says "không" / "no" → append `{declined: true, codes: [...]}` so the same codes are not offered again.
 - **Answers:** when QA says the Dev replied (or pastes it), read the issue's newer comments with `getJiraIssue` (read only), write each answer into the `Trả lời` column of `decisions.md` (who, date, verbatim), then `qa-issue-run` continues as in "Khi người dùng trả lời".
 
 ## Boundaries

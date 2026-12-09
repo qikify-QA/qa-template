@@ -61,6 +61,7 @@ test('check bắt ảnh nhiễu và ảnh một màu', { skip }, () => {
 
 test('kho theo mục đích: không theo mã issue, không ghi đè, tự thêm dòng Index', { skip }, () => {
   assert.match(run('photo', '--out', `test-data/_make_image_test_${process.pid}/PROJ-12/x.jpg`).err, /mã issue/);
+  assert.doesNotMatch(run('photo', '--out', `test-data/_make_image_test_${process.pid}/exif-6/x.jpg`).err, /mã issue/);
   assert.match(run('photo', '--out', 'test-data/x.jpg').err, /thư mục mục đích/);
   let r = run('photo', '--subject', 'mug', '--used', 'PROJ-1', '--out', `${DIR}/mug-red-photo-1200x800.jpg`);
   assert.equal(r.code, 0, r.err); assert.equal(r.out[0].indexed, true);
@@ -69,4 +70,4 @@ test('kho theo mục đích: không theo mã issue, không ghi đè, tự thêm 
   assert.match(run('photo', '--out', `${DIR}/mug-red-photo-1200x800.jpg`).err, /đã có trong kho/);
 });
 
-test.after(() => fs.rmSync(path.join(ROOT, path.dirname(DIR)), { recursive: true, force: true }));
+test.after(() => { fs.rmSync(path.join(ROOT, path.dirname(DIR)), { recursive: true, force: true }); fs.rmSync(path.dirname(INDEX), { recursive: true, force: true }); });

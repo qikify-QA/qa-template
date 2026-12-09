@@ -88,8 +88,8 @@ Gọi skill `qa-requirement-analysis` (tool `Skill`, args: `<KEY> — gọi từ
 Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs/<KEY>/analysis.md`). Mỗi case truy về một mục scope (`BR`/`IA`/`R`) của bản phân tích, có `source` cho expected, không case ngoài scope, không trần số lượng; nhãn `expected-unconfirmed` / `env-blocked`; mã `A`/`Q`. Skill đó tự chạy nháp → `lint_cases.mjs` (`phase = cases-drafted`) → agent `qa-testcase-review` review **analysis + case đúng một lần** (`phase = cases-reviewed`) → tạo lên Testlane các case không chờ `Q`, ghi `testcases.json` (`phase = cases-created`). Câu hỏi của reviewer đã thành `A`/`Q` trong `decisions.md`, đi chung Gate 1; không có vòng review thứ hai.
 
 ### Gate 1 — một lần duy nhất
-- **Tự qua** khi `Readiness = Ready` và không có câu blocking: ghi `decisions.md` "Gate 1: auto-pass (Ready)", `gate1 = auto-pass`, đi tiếp không báo. Assumption đang dùng không bị bỏ qua: chúng hiện ở Gate 2 để người dùng thấy (im lặng = đồng ý).
-- **Còn câu blocking** → gửi **một** tin **cho người dùng trong chat**, gom tất cả issue trong lượt. Tin có sẵn bản nháp comment gửi Dev (tiếng Anh, chỉ Q và A, format `qa-report-bug` mục 4) sinh từ các dòng chưa trả lời của `decisions.md`. Skill **chỉ đăng comment Jira khi người dùng duyệt đúng bản nháp** ("post"/"đăng", có thể chỉ một số issue); không gửi Dev qua kênh nào khác.
+- **Tự qua** khi `Readiness = Ready` và không có câu blocking: ghi `decisions.md` "Gate 1: auto-pass (Ready)", `gate1 = auto-pass`, đi tiếp. Còn `A` chưa gửi Dev → gửi **một** tin ngắn, không chặn flow: `## Assumption — <KEY>` + `**Cần bạn:** gửi các assumption này cho Dev? ("post" / sửa gì / "không")` + bản nháp `qa-report-bug` mục 4 (chỉ khối Assumptions). Nhiều issue thì gom một tin. Assumption vẫn hiện ở Gate 2 (im lặng = đồng ý).
+- **Còn câu blocking** → gửi **một** tin **cho người dùng trong chat**, gom tất cả issue trong lượt. Tin có sẵn bản nháp comment gửi Dev (tiếng Anh, chỉ Q và A, format `qa-report-bug` mục 4) sinh từ các dòng chưa trả lời và chưa gửi của `decisions.md`. Skill **chỉ đăng comment Jira khi người dùng duyệt đúng bản nháp** ("post"/"đăng", có thể chỉ một số issue); không gửi Dev qua kênh nào khác.
   ```
   ## Gate 1 — <KEY>, <KEY>
   **Cần bạn:** duyệt comment gửi Dev ("post" / sửa gì), hoặc tự trả lời Q (đúng/sai là đủ).
@@ -106,10 +106,10 @@ Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input r
 - Không có câu trả lời tới lúc Gate 2 → các case đó để `not-run`, liệt kê ở Gate 2.
 
 ### P3 — Dựng data
-Gọi agent `qa-test-data` (prompt: `<KEY>`, `runs/<KEY>/`, title issue nguyên văn, server Playwright + run-id khi chạy song song). Không duyệt Data Plan lại (Gate 1 đã qua), trừ khi plan cần sửa tài nguyên dùng chung đang bị lượt khác giữ. Ghi `data.json`. `phase = data-ready`.
+Gọi agent `qa-test-data` (prompt: `<KEY>`, `runs/<KEY>/`, title issue nguyên văn, server Playwright + run-id khi chạy song song). Không duyệt Data Plan lại (Gate 1 đã qua), trừ khi plan cần sửa tài nguyên dùng chung đang bị lượt khác giữ. Ghi `data.json`. File test-data kho còn thiếu nằm ở `missingFiles` của `data.json` (agent không tự tạo); case cần file đó chờ, case khác đi tiếp. `phase = data-ready`.
 
 ### P4 — Preflight (gom một lần cho mọi issue)
-Gọi agent `qa-execute-testcase` ở **chế độ preflight** cho từng issue (prompt: "CHỈ chạy mục 0 Preflight + mục 2, không chạy case, trả danh sách việc cần người dùng"). Gom kết quả mọi issue → **một** tin cho người dùng nếu có việc cần làm (login/2FA, đổi config môi trường, xác nhận bản đã deploy), dạng `## Preflight — <KEY>, <KEY>` + `**Cần bạn:**` + bảng `| Issue | Việc cần làm | Case bị chặn |`. Issue nào không cần gì thì vào P5 ngay; issue còn chờ việc thì chỉ case phụ thuộc chờ.
+Gọi agent `qa-execute-testcase` ở **chế độ preflight** cho từng issue (prompt: "CHỈ chạy mục 0 Preflight + mục 2, không chạy case, trả danh sách việc cần người dùng"). Gom kết quả mọi issue → **một** tin cho người dùng nếu có việc cần làm (login/2FA, đổi config môi trường, xác nhận bản đã deploy), dạng `## Preflight — <KEY>, <KEY>` + `**Cần bạn:**` + bảng `| Issue | Việc cần làm | Case bị chặn |`. `missingFiles` của mọi issue vào cùng tin này, mỗi file một dòng (thư mục, tên, thông số, cách tạo đề xuất): người dùng đồng ý tạo → chạy đúng lệnh `make_image.mjs` đã đề xuất; người dùng đưa file → đặt vào kho, thêm dòng Index. Xong thì gọi `qa-test-data` dựng bổ sung chỉ cho các case đang chờ file, xoá khỏi `missingFiles`. Issue nào không cần gì thì vào P5 ngay; issue còn chờ việc thì chỉ case phụ thuộc chờ.
 
 ### P5 — Execute
 Gọi agent `qa-execute-testcase` cho mỗi issue, prompt ghi đủ:

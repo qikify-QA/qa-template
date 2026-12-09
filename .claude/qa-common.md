@@ -16,7 +16,7 @@ Mọi skill (`qa-*`) và agent trong `.claude/` tuân theo file này. File riên
 - **Mã case:** trước khi lên Testlane, case có mã nháp `D01`, `D02`… (chỉ trong `testcases.draft.json`, `review.json`, lint). Sau khi tạo, mọi chỗ người đọc (Gate, `results.md`, `data.json` `serves`, `bugs.json`, `actualResult`, chat) chỉ dùng **mã Testlane**; case chưa tạo (chờ `Q`) ghi `D07 (chờ Q1)`. Map hai mã nằm ở `testcases.json`. Title trên Testlane không mang mã nháp.
 - **A/Q mới phát sinh ở bất kỳ bước nào** (test-data, execute, reviewer, câu hỏi đổi setup giữa chừng): thêm dòng vào `decisions.md` với mã tiếp theo, đúng cột của bảng ở đó. Báo cáo chỉ ghi mã (`Q3 mới`), không viết lại câu hỏi hay giả định ở chỗ khác.
 - **Tin nhắn cho QA** (Gate 1, Preflight, câu hỏi giữa chừng, case failed, Gate 2): dòng đầu `## <Bước> — <KEY>[, <KEY>]`, dòng hai `**Cần bạn:** <việc cụ thể>` hoặc `**Không cần làm gì.**`, rồi tới bảng/khối. Bỏ mục rỗng, không chào hỏi, không tóm tắt lại điều đã nói.
-- **Evidence:** `evidence/<KEY>/<mã TC>-<mô-tả-ngắn>.png` (staging), `evidence/<KEY>/render-review/<mã TC>-<vùng>.png`, `evidence/<KEY>/prod-<YYYY-MM-DD>/…` (production). Báo cáo ghi đường dẫn tương đối từ gốc repo.
+- **Evidence:** `evidence/<KEY>/<mã TC>-<mô-tả-ngắn>.png` (staging), `evidence/<KEY>/render-review/<mã TC>-<vùng>.png`, `evidence/PROD-<YYYY-MM-DD>/…` (production, do `prod-run.mjs` ghi; lượt staging của runner là `STG-<ngày>`), `evidence/<KEY>/prod-<YYYY-MM-DD>/` (data production dựng tay). Báo cáo ghi đường dẫn tương đối từ gốc repo.
 
 ## Testlane
 - Project: `TESTLANE_PROJECT_ID` trong `.env` (truyền id, không truyền key: key bị báo "not a member"). `list_projects` phải cho `isMember: true`.

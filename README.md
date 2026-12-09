@@ -88,7 +88,7 @@ Helper riêng của product đặt ở `scripts/qa/product/<product>.mjs`, xem [
 
 Không commit: `.env`, `.mcp.json`, `runs/`, `evidence/`, file trong `test-data/` (chỉ commit `test-data/README.md`: thư mục theo mục đích, quy ước tên, Index), `.claude/test-data-catalog.md`.
 
-`test-data/` là kho file mẫu dùng chung cho mọi issue, chia theo mục đích test; thiếu file thì agent hỏi rồi mới tạo và thêm vào kho. Dọn file tạm sau khi issue xong: `node scripts/qa/cleanup.mjs` (chạy thử) → `--apply`; không xoá `tests/` và `test-data/`.
+`test-data/` là kho file mẫu dùng chung cho mọi issue, chia theo mục đích test; thiếu file thì agent hỏi rồi mới tạo và thêm vào kho. File kiểu cũ: `node scripts/qa/test_data_scan.mjs` đề xuất chỗ mới, duyệt rồi `--apply`. Dọn file tạm sau khi issue xong: `node scripts/qa/cleanup.mjs` (chạy thử) → `--apply`; không xoá `tests/` và `test-data/`.
 
 ## Tự học
 

@@ -179,3 +179,10 @@ test('case dropped giữ số ID, không bị lint nội dung', () => {
   const r = lint('PROJ-19');
   assert.equal(r.code, 0, r.errors.join('\n'));
 });
+
+test('lô nháp format cũ (TC-PROJ-001, chưa có [Loại]) vẫn qua; case dropped không bị bắt nhãn loại', () => {
+  setup('PROJ-20', [tc(1, { internalId: 'TC-PROJ-001', scenario: 'Save name' }), tc(2, { internalId: 'TC-PROJ-002', scenario: 'Empty name', expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' })]);
+  assert.equal(lint('PROJ-20').code, 0, lint('PROJ-20').errors.join('\n'));
+  setup('PROJ-21', [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { scenario: 'no tag', dropped: true })]);
+  assert.doesNotMatch(lint('PROJ-21').errors.join('\n'), /D03: scenario/);
+});

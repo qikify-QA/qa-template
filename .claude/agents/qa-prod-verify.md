@@ -79,7 +79,7 @@ Input là danh sách task. Chạy tất cả cùng lúc.
 **Cần bạn:** <việc cụ thể> | **Không cần làm gì.**
 YYYY-MM-DD · preflight: bản build <Last-Modified>, tenant <…>, session OK
 | Task | Spec của task | Regression | Kết luận | Status Testlane |
-### Spec không pass — phân loại + evidence (`evidence/<KEY>/prod-<YYYY-MM-DD>/`)
+### Spec không pass — phân loại + evidence (`evidence/PROD-<YYYY-MM-DD>/`, do `prod-run.mjs` ghi)
 ### Spec not-run — thiếu gì (fixture / session / quyết định của người dùng)
 ### Render cần xem — evidence/<KEY>/render-review/…
 ### Fixture production đã dựng (ID/link) · helper/spec đã sửa
