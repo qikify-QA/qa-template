@@ -120,7 +120,7 @@ Agent ghi `results.md`, đối chiếu status case với Testlane và đặt sta
 - **Có case `failed`:** lượt execute của issue nào xong là **ngay lúc đó** hiện case lỗi trong chat và hỏi có tạo BUG trên Testlane không (`qa-report-bug` mục 3A), không đợi issue khác hay Gate 2. Trong lúc chờ trả lời, các bước khác vẫn chạy. QA chọn bug nào thì tạo bug đó.
 
 ### Dev báo đã fix (người dùng nói trong chat)
-Người dùng báo "dev đã fix <KEY>" / "đã fix BUG-…" → **không hỏi lại**: `qa-report-bug` mục 3C đặt các BUG đó sang `Done` trên Testlane, rồi gọi `qa-execute-testcase` chạy lại các case của bug đó (lượt "chạy lại sau khi Dev fix", task về `in-progress`). Case pass → task đi tiếp tới `ready-to-deploy` và P6. Case vẫn fail → hiện lại như trên và hỏi có tạo BUG mới không.
+Người dùng báo "dev đã fix <KEY>" / "đã fix BUG-…" → **không hỏi lại**: gọi `qa-execute-testcase` chạy lại các case của bug đó theo đúng steps gốc (lượt "chạy lại sau khi Dev fix", task về `in-progress`), rồi `qa-report-bug` mục 3C: case của bug pass hết → BUG sang `Done`; còn fail → BUG giữ nguyên (không Done, không tạo BUG mới), báo QA "BUG-… vẫn lỗi sau fix". Case pass → task đi tiếp tới `ready-to-deploy` và P6.
 
 ### P6 — CCR, ngay khi task sang `ready-to-deploy`
 Task kết thúc execute ở `ready-to-deploy` (sau Gate 2 nếu có review render) → soạn CCR theo `how-to-request` của qa-knowledge và **submit luôn**, không đợi deploy hay `done`. Mỗi task một CCR. `phase = ccr-submitted` (hoặc `ccr-not-needed`).
@@ -130,7 +130,7 @@ Task kết thúc execute ở `ready-to-deploy` (sau Gate 2 nếu có review rend
   - **Nguồn:** ghi đúng 1 loại mỗi claim. `decisions.md` có câu trả lời PO/Dev thì dùng `po_dev_confirm` và ghi id case ở Locator. Không có thì dùng `test_case` (id case Testlane + ngày chạy staging) kèm **Căn cứ expected**: ticket, comment hoặc spec mà expected dựa vào, lấy từ Notes của case hoặc BR mà `Scope ref` trỏ tới. Ngày nguồn = ngày chạy test hoặc ngày comment, **không** phải ngày resolve ticket. Trích nguyên văn: expected result / actual result của case, câu trả lời trong `decisions.md`.
   - **Object / feature:** key IA của analysis. Key nằm ở dòng `Knowledge gap:` (key local): `feature_key` ghi `MỚI: <slug>`, kèm `name` và `scope` (Thuộc / Không thuộc) lấy từ `node scripts/qa/sync_objects.mjs --show <key>`. Object local: nêu thành ghi chú trong claim, không ghi như key có thật. Không đưa tag mã ticket.
   - **Không hỏi người dùng:** mức gấp `MEDIUM` (dùng `HIGH` chỉ khi CCR sửa một item knowledge đang sai với hành vi vừa verify trên staging), 1 CCR cho task này, chỉ giữ khối có dùng. Ghi các lựa chọn này vào report.
-  - Lưu file: `runs/<KEY>/ccr.md`. Mọi dòng ở mục "BR cho CCR" của analysis đưa vào cùng CCR như một claim (nguồn `po_dev_confirm`, người xác nhận và trích nguyên văn lấy từ bảng). Mục "Cập nhật flow" trong `results.md` và bài học `lessons.mjs list --for-ccr` (của cả product, không chỉ issue này) đưa vào khối C; submit xong `lessons.mjs mark <id..> --status ccr-sent --ref <proposal id>`.
+  - Lưu file: `runs/<KEY>/ccr.md`. Mọi dòng ở mục "BR cho CCR" của analysis đưa vào cùng CCR như một claim (nguồn `po_dev_confirm`, người xác nhận và trích nguyên văn lấy từ bảng). Mục "Cập nhật flow" trong `results.md` và bài học liên quan task này `lessons.mjs list --for-ccr --key <KEY> --objects <key IA của analysis>` đưa vào khối C (bài học không liên quan để cho CCR của task khác); submit xong `lessons.mjs mark <id..> --status ccr-sent --ref <proposal id>`.
 - **Đính vào task:** `get_task_ccr` trước. `ccrStatus = submitted` nghĩa là task đã submit rồi, không đính lại. Lấy lại proposal id: `list_context_board_proposals({ project_id })`, tìm Proposal có `sourceTaskId` = id task Testlane, ghi vào `runs/<KEY>/state.json` (`ccr`). Không tìm thấy thì báo người dùng. Còn lại thì `set_task_ccr_file` (filename `CCR-<YYYY-MM-DD>-<KEY>.md`).
 - **Submit** bằng `submit_task_ccr`. Session chưa có tool này thì dừng ở đây: `phase = ccr-attached`, báo người dùng. **Không** dùng `create_proposal` thay thế, vì proposal tạo kiểu đó mất liên kết với task.
 - **Không** kéo Proposal: để ở `Todo`, context builder tự nhặt (theo `qa-create-ccr`, bản gốc ở qa-knowledge). Phần xử lý sau submit không còn liên quan tới task.
@@ -157,7 +157,7 @@ Một tin, gom mọi issue:
 ### Assumption đang dùng (im lặng = đồng ý) — mã A, giả định, case dựa vào; phản đối thì xử lý như câu Q khác đề xuất
 ### Câu Q còn mở + case đang chờ
 ### Môi trường: lỗi staging cần báo Dev · data giữ lại · thay đổi chưa khôi phục được (từ `R finish`)
-### Bài học: mới ghi trong lượt · `chờ xác nhận` (`lessons.mjs list --unconfirmed`) · đề xuất sửa skill (`--for-skill`, kèm đoạn sửa cụ thể)
+### Bài học: mới ghi trong lượt · `chờ xác nhận` (`lessons.mjs list --unconfirmed`) · đề xuất sửa skill (`--for-skill`, kèm đoạn sửa cụ thể; chỉ soạn để đưa thành PR vào `qa-template`, không sửa skill ở máy local)
 ```
 Báo cáo đầy đủ từng issue ở `runs/<KEY>/results.md` — Gate 2 chỉ tóm tắt và dẫn link.
 
@@ -173,7 +173,7 @@ Báo cáo đầy đủ từng issue ở `runs/<KEY>/results.md` — Gate 2 chỉ
 
 ## Ranh giới
 
-- Không tạo / sửa issue Jira. Comment Jira chỉ qua `qa-report-bug`, sau khi người dùng đồng ý bản nháp. BUG Testlane chỉ tạo khi người dùng chọn (`qa-report-bug` 3A); đặt BUG `Done` khi người dùng báo Dev đã fix, không hỏi lại (3C).
+- Không tạo / sửa issue Jira. Comment Jira chỉ qua `qa-report-bug`, sau khi người dùng đồng ý bản nháp. BUG Testlane chỉ tạo khi người dùng chọn (`qa-report-bug` 3A); người dùng báo Dev đã fix thì chạy lại case, pass mới đặt BUG `Done`, không hỏi lại (3C).
 - Không xoá test data — chỉ khi người dùng yêu cầu.
 - Không coi workaround là tiêu chí Pass; quan sát mới không tự thành business rule (ghi vào analysis/decisions dưới dạng assumption, chờ xác nhận).
 - Người dùng chỉ bị hỏi ở Gate 1, P4 (nếu có việc cần làm tay), câu đổi setup phát sinh giữa chừng, câu "tạo BUG cho case failed nào" sau mỗi lượt execute, và Gate 2.

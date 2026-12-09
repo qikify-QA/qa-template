@@ -16,7 +16,7 @@ Mọi skill (`qa-*`) và agent trong `.claude/` tuân theo file này. File riên
 - **Không đọc context trên Testlane** (`get_project_context`, `get_project_context_file`, `search_knowledge`). Testlane chỉ dùng cho task, case, kết quả.
 - `list_tasks` trên project lớn có thể vượt giới hạn output: kết quả lưu ra file, đọc bằng `jq`/python.
 - Status task/case: `.claude/testlane-status-sync.md`.
-- BUG: chỉ `qa-report-bug` tạo (`report_bug`, sau khi QA chọn case failed, không truyền `reportTo`) và đặt `Done` (`update_bug`, khi QA báo Dev đã fix, không hỏi lại). Agent chạy nền không tạo bug.
+- BUG: chỉ `qa-report-bug` tạo (`report_bug`, sau khi QA chọn case failed, không truyền `reportTo`) và đặt `Done` (`update_bug`, khi QA báo Dev đã fix và case của bug chạy lại pass; không hỏi lại). Agent chạy nền không tạo bug.
 
 ## Jira
 - Chỉ đọc (`getJiraIssue`, kèm `comment`; `cloudId` từ `getAccessibleAtlassianResources`). Không tạo, sửa, comment, gắn label issue nào. Không JQL quét project.
@@ -37,7 +37,7 @@ Sổ `runs/_lessons.jsonl`, đọc/ghi bằng `node scripts/qa/lessons.mjs` (L =
 
 **Đọc khi nào** (chỉ phần khớp, tối đa 15 dòng): analysis đọc `L list --kind analysis --objects <key đã chọn>`, gen test case đọc `--kind testcase`, gặp block thì sau troubleshooting đọc `--kind block`. Bài học đã có trong `context.md` (knowledge đã nhận) → `L mark <id> --status merged`.
 
-**Đưa về đích:** scope `product` đi vào CCR khối C ở P6 của task bất kỳ cùng product (`L list --for-ccr`), xong `L mark … --status ccr-sent --ref <proposal>`. Scope `process` lặp từ 2 lần (`L list --for-skill`) → Gate 2 đề xuất sửa đúng file skill/agent hoặc thêm luật lint; người dùng đồng ý mới sửa, rồi `--status merged`, từ chối thì `--status rejected`.
+**Đưa về đích:** scope `product` đi vào CCR khối C ở P6, **chỉ bài học liên quan task đó**: ghi từ chính task này hoặc trùng object/feature với IA của task (`L list --for-ccr --key <KEY> --objects <key IA>`); bài học khác chờ CCR của task liên quan. Xong `L mark … --status ccr-sent --ref <proposal>`. Scope `process` lặp từ 2 lần (`L list --for-skill`) → Gate 2 **soạn** đoạn sửa cho đúng file skill/agent hoặc luật lint, **không sửa `.claude/` hay `scripts/` ở máy local** (skill mỗi máy sẽ lệch khỏi `qa-template`). Người dùng đồng ý → ghi đề xuất vào `runs/_skill-proposals/<YYYY-MM-DD>-<id>.md` (file, đoạn cũ → đoạn mới, lý do, các `key` đã gặp) để đưa thành PR vào repo `qa-template`, rồi `--status proposed --ref <file hoặc PR>`; PR merge và đồng bộ về máy thì `--status merged`; từ chối thì `--status rejected`.
 
 ## Credential
 - Đọc từ `.env` bằng Python regex lấy phần trong dấu nháy (`KEY="value" # ghi chú`), không dùng `cut`: lấy cả nháy và comment làm token 401 giả. Kiểm định dạng trước khi kết luận token chết.

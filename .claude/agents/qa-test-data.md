@@ -140,7 +140,7 @@ Mô tả mơ hồ ở điểm làm đổi kết quả: hỏi 1 câu duy nhất r
    | Biên/lỗi: quá dung lượng, file hỏng, sai đuôi | kind như trên + `--edge oversize:<N>MB` / `corrupt` / `fake-ext` | theo case |
 
    Kích thước (`--size`) và định dạng lấy từ case/BR. Không nêu thì để mặc định. Chỉ dùng `--edge` khi case kiểm đúng biên đó.
-2. Có sẵn file hợp mục đích trong `test-data/` (kể cả thư mục issue khác) thì dùng lại, kiểm bằng `node scripts/qa/make_image.mjs check <file> --expect <kind> [--size WxH]`.
+2. Có sẵn file hợp mục đích trong `test-data/` (kể cả thư mục issue khác) thì dùng lại, kiểm bằng `node scripts/qa/make_image.mjs check <file> --expect <kind> [--size WxH]`; file biên (`corrupt`, `fake-ext`, `oversize:<N>MB`) kiểm kèm đúng `--edge` đã dùng khi sinh.
 3. Không có thì sinh: `node scripts/qa/make_image.mjs <kind> --out test-data/<KEY>/<tc>-<vai trò>.<ext> [--subject mug|tshirt|cat|flower|gift] [--size WxH] [--text ...] [--label TC-xx]`. Script tự kiểm (alpha, góc trong suốt, không nhiễu, không một màu, có chủ thể, đúng kích thước, đúng dung lượng) và exit 1 khi không đạt. **Không đạt thì không dùng.** Không tự viết script vẽ ảnh khác.
 4. Case cần ảnh thật mà ảnh vẽ không thay được (nhận diện khuôn mặt, chất lượng ảnh chụp, ảnh từ camera/EXIF, PSD/SVG/GIF động): liệt kê, hỏi người dùng cung cấp.
 5. Ghi file vào `data.json` (`"files": [{"path", "kind", "serves"}]`) để execute dùng đúng file.

@@ -7,14 +7,17 @@
  *   node scripts/qa/lint_cases.mjs <KEY> --json     # in kết quả dạng JSON
  *   node scripts/qa/lint_cases.mjs <KEY> --analysis # chỉ kiểm analysis.md với ticket.md (chạy cuối bước phân tích)
  *
- * Độ phủ ticket: mọi dòng `| AC1 |` / `| C1 |` trong ticket.md phải được nhắc (AC1, AC #1, C1) trong analysis.md
- * (cột Nguồn của BR hoặc Out of Scope) hoặc decisions.md. BR trỏ tới AC/C không có trong ticket.md là lỗi.
+ * Độ phủ ticket: mọi dòng `| AC1 |` / `| C1 |` trong ticket.md phải được nhắc (AC1, AC #1, C1) ở cột Nguồn (cột cuối)
+ * của dòng BR, mục Out of Scope của analysis.md, hoặc một dòng `| A1 |`/`| Q1 |` của decisions.md. BR trỏ tới AC/C không có trong ticket.md là lỗi.
  *
  * Mã định nghĩa: dòng bảng bắt đầu bằng `| BR1 |`, `| IA1 |`, `| R1 |` trong analysis.md và `| A1 |`, `| Q1 |`
  * trong decisions.md (đúng format của skill qa-requirement-analysis).
  *
  * Lỗi (exit 1): thiếu field, Scope ref / mã A,Q không tồn tại, nhãn lạ, expected không có nguồn mà không gắn
  * expected-unconfirmed, sai thứ tự priority hoặc số ID, trùng ID.
+ * Thứ tự priority + số ID liền mạch chỉ xét lô đầu. Case thêm sau khi lô đã lên Testlane (vd case chờ Q, case bổ sung
+ * sau Gate 1) gắn `"added": true`, đứng cuối file và đi tiếp số cuối; không đánh số lại case đã có. Case thành thừa
+ * (Q trả lời xong không cần nữa) gắn `"dropped": true` thay vì xoá khỏi draft, để số ID của case khác giữ nguyên.
  * Cảnh báo: BR/IA chưa có case, case trùng (cùng Scope ref + cùng expected), expected/scenario quá dài,
  * case Security/Performance không trỏ tới mã R.
  */
@@ -66,7 +69,21 @@ const tk = defined(ticketText, ['AC', 'C']);
 const ticketCodes = new Set([...tk.values()].flatMap(s => [...s]));
 const cited = text => new Set([...(text || '').matchAll(/\b(AC|C)\s*#?\s*(\d+)\b/g)].map(m => `${m[1]}${m[2]}`));
 const analysisText = read('analysis.md') || '';
-const citedCodes = new Set([...cited(analysisText), ...cited(read('decisions.md'))]);
+// Chỉ tính chỗ chứng minh AC được xử lý: cột cuối (Nguồn) của dòng BR, mục Out of Scope, dòng bảng A/Q của decisions.
+// AC chỉ được nhắc ở Tóm tắt hay Risks không tính là đã phủ.
+const lastCell = line => { const cells = line.split('|').map(x => x.trim()).filter(Boolean); return cells[cells.length - 1] || ''; };
+const brSources = analysisText.split('\n').filter(l => /^\|\s*\**BR\d+/.test(l)).map(lastCell).join('\n');
+const section = (text, re) => {
+  const lines = (text || '').split('\n');
+  const i = lines.findIndex(l => /^#{1,6}\s/.test(l) && re.test(l));
+  if (i < 0) return '';
+  const lvl = lines[i].match(/^#+/)[0].length;
+  const j = lines.findIndex((l, k) => k > i && /^#{1,6}\s/.test(l) && l.match(/^#+/)[0].length <= lvl);
+  return lines.slice(i + 1, j < 0 ? undefined : j).join('\n');
+};
+const outOfScope = section(analysisText, /out of scope/i);
+const decRows = (read('decisions.md') || '').split('\n').filter(l => /^\|\s*\**[AQ]\d+/.test(l)).join('\n');
+const citedCodes = new Set([...cited(brSources), ...cited(outOfScope), ...cited(decRows)]);
 if (ticketText === null) (ONLY_ANALYSIS ? err : warn)('ticket.md', 'chưa có (bước phân tích ghi AC + comment quyết định, đánh số AC1/C1)');
 else {
   if (!ticketCodes.size) err('ticket.md', 'không đọc được dòng `| AC1 |` nào');
@@ -81,6 +98,7 @@ const byRef = new Map([...scopeCodes].map(c => [c, []]));
 const dupKey = new Map();
 let prevRank = -1;
 let blockedSeen = false;
+let lateSeen = false;
 cases.forEach((c, i) => {
   const id = c.internalId || `#${i + 1}`;
   for (const f of ['internalId', 'scenario', 'priority', 'expected']) if (!String(c[f] ?? '').trim()) err(id, `thiếu ${f}`);
@@ -88,13 +106,19 @@ cases.forEach((c, i) => {
   if (seenIds.has(c.internalId)) err(id, 'trùng internalId');
   seenIds.add(c.internalId);
   const want = `TC-${prefix}-${String(i + 1).padStart(3, '0')}`;
-  if (c.internalId && c.internalId !== want) err(id, `ID phải là ${want} (đánh số sau khi sắp theo priority, liền mạch từ 001)`);
+  const late = c.added === true;
+  if (late) lateSeen = true;
+  else if (lateSeen) err(id, 'case của lô đầu phải đứng trước mọi case `added` (thêm sau)');
+  if (c.internalId && c.internalId !== want)
+    err(id, late ? `ID phải là ${want} (case thêm sau đi tiếp số cuối, không đánh số lại case đã có)` : `ID phải là ${want} (đánh số sau khi sắp theo priority, liền mạch từ 001)`);
 
+  if (c.dropped) return; // case thừa sau khi Q được trả lời: giữ chỗ số ID, không tạo lên Testlane, không lint nội dung
   if (!(c.priority in RANK)) err(id, `priority "${c.priority}" không hợp lệ (Critical/High/Medium/Low)`);
   const labels = list(c.labels);
   const codes = list(c.codes);
   const blocked = labels.includes('env-blocked');
-  if (blocked) blockedSeen = true;
+  if (late) { /* case thêm sau: không xét thứ tự priority/env-blocked, chỉ cần đi tiếp số */ }
+  else if (blocked) blockedSeen = true;
   else if (blockedSeen) err(id, 'case env-blocked phải xếp cuối lô');
   else if (c.priority in RANK) {
     if (RANK[c.priority] < prevRank) err(id, 'sai thứ tự: phải sắp High → Medium → Low');
@@ -130,11 +154,11 @@ if (args.includes('--json')) {
 } else {
   if (ONLY_ANALYSIS) console.log(`# Lint analysis — ${KEY}: ${ticketCodes.size} AC/C, ${errors.length} lỗi, ${warnings.length} cảnh báo`);
   else {
-    console.log(`# Lint test case — ${KEY}: ${cases.length} case, ${errors.length} lỗi, ${warnings.length} cảnh báo`, '');
-    console.log('| Scope ref | Case |', '\n|---|---|');
+    console.log(`# Lint test case — ${KEY}: ${cases.length} case, ${errors.length} lỗi, ${warnings.length} cảnh báo\n`);
+    console.log('| Scope ref | Case |\n|---|---|');
     for (const { code, cases: ids } of coverage) console.log(`| ${code} | ${ids.join(', ') || '—'} |`);
   }
-  if (errors.length) console.log('', '## Lỗi (sửa hết trước khi review)', ...errors.map(e => `- ${e}`));
-  if (warnings.length) console.log('', '## Cảnh báo', ...warnings.map(w => `- ${w}`));
+  if (errors.length) console.log(['', '## Lỗi (sửa hết trước khi review)', ...errors.map(e => `- ${e}`)].join('\n'));
+  if (warnings.length) console.log(['', '## Cảnh báo', ...warnings.map(w => `- ${w}`)].join('\n'));
 }
 process.exit(errors.length ? 1 : 0);

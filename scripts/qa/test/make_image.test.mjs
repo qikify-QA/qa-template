@@ -30,6 +30,14 @@ test('sinh theo mục đích và tự kiểm', { skip }, () => {
   r = run('photo', '--out', `${DIR}/bad.png`, '--edge', 'corrupt');
   assert.equal(r.code, 0, r.err);
   assert.equal(run('check', `${DIR}/p.jpg`, '--expect', 'thumbnail').code, 1); // photo không đạt thumbnail
+  // file biên kiểm lại được bằng đúng --edge lúc sinh
+  assert.equal(run('check', `${DIR}/bad.png`, '--expect', 'photo').code, 1);
+  assert.equal(run('check', `${DIR}/bad.png`, '--expect', 'photo', '--edge', 'corrupt').code, 0);
+  assert.equal(run('check', `${DIR}/big.jpg`, '--expect', 'photo', '--edge', 'oversize:1MB').code, 0);
+  assert.equal(run('check', `${DIR}/p.jpg`, '--expect', 'photo', '--edge', 'oversize:5MB').code, 1);
+  r = run('thumbnail', '--out', `${DIR}/fake.jpg`, '--edge', 'fake-ext');
+  assert.equal(r.code, 0, r.err);
+  assert.equal(run('check', `${DIR}/fake.jpg`, '--expect', 'thumbnail', '--edge', 'fake-ext').code, 0);
 });
 
 test('check bắt ảnh nhiễu và ảnh một màu', { skip }, () => {

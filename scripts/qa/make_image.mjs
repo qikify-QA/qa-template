@@ -4,7 +4,8 @@
  * Không sinh ảnh nhiễu, ảnh một màu, hình khối vô nghĩa.
  *
  *   node scripts/qa/make_image.mjs <kind> --out test-data/<KEY>/<tên>.<png|jpg|webp> [tuỳ chọn]
- *   node scripts/qa/make_image.mjs check <file...> --expect <kind> [--size WxH]
+ *   node scripts/qa/make_image.mjs check <file...> --expect <kind> [--size WxH] [--edge <như lúc sinh>]
+ *       File biên (corrupt, fake-ext, oversize) kiểm lại bằng đúng --edge đã dùng khi sinh, để dùng lại được.
  *
  * kind:
  *   photo      ảnh chụp: nền cảnh (tường + mặt bàn), MỘT chủ thể rõ ở giữa, có bóng. Không trong suốt. Mặc định 1200x800 .jpg
@@ -337,7 +338,14 @@ async function main() {
   const results = [];
   if (cmd === 'check') {
     if (!files.length || !KINDS[o.expect]) throw new Error(`check <file...> --expect ${Object.keys(KINDS).join('|')}`);
-    for (const f of files) results.push(await checkFile(f, o.expect, { size: o.size ? parseSize(o.size) : null }));
+    const edge = o.edge === true ? undefined : o.edge;
+    let minBytes;
+    if (edge?.startsWith('oversize:')) {
+      const mb = parseFloat(edge.slice(9));
+      if (!(mb > 0)) throw new Error('--edge oversize:<N>MB, vd oversize:6MB');
+      minBytes = Math.ceil(mb * 1024 * 1024);
+    } else if (edge && !['corrupt', 'fake-ext'].includes(edge)) throw new Error(`--edge không hỗ trợ: ${edge}`);
+    for (const f of files) results.push(await checkFile(f, o.expect, { size: o.size ? parseSize(o.size) : null, minBytes, edge: edge?.split(':')[0] }));
   } else results.push(await make(cmd, o));
   for (const r of results) console.log(JSON.stringify(r));
   return results.every((r) => r.ok) ? 0 : 1;
