@@ -3,7 +3,11 @@
  * Sinh ảnh test data THEO MỤC ĐÍCH của case, rồi tự kiểm ảnh đạt mục đích đó.
  * Không sinh ảnh nhiễu, ảnh một màu, hình khối vô nghĩa.
  *
- *   node scripts/qa/make_image.mjs <kind> --out test-data/<KEY>/<tên>.<png|jpg|webp> [tuỳ chọn]
+ *   node scripts/qa/make_image.mjs <kind> --out test-data/<thư mục mục đích>/<tên>.<png|jpg|webp> [tuỳ chọn]
+ *       Chỉ chạy khi người dùng đã đồng ý tạo file (test-data/README.md, mục Quy tắc).
+ *       --out nằm trong kho test-data/ theo mục đích (photo/, layout/, file-size/large/…), không theo mã issue;
+ *       file đã có thì không ghi đè. Đạt kiểm tra thì tự thêm một dòng vào Index của test-data/README.md.
+ *       --topic "<chủ đề>" (cột Chủ đề, mặc định theo kind/--subject)  --used <KEY> (cột Đã dùng ở)
  *   node scripts/qa/make_image.mjs check <file...> --expect <kind> [--size WxH] [--edge <như lúc sinh>]
  *       File biên (corrupt, fake-ext, oversize) kiểm lại bằng đúng --edge đã dùng khi sinh, để dùng lại được.
  *
@@ -306,9 +310,13 @@ async function checkFile(file, kind, o) {
 
 async function make(kind, o) {
   if (!KINDS[kind]) throw new Error(`kind không hỗ trợ: ${kind} (chọn: ${Object.keys(KINDS).join(', ')}, check)`);
-  if (!o.out) throw new Error('thiếu --out test-data/<KEY>/<tên>.<png|jpg|webp>');
+  if (!o.out) throw new Error('thiếu --out test-data/<thư mục mục đích>/<tên>.<png|jpg|webp>');
   const out = path.resolve(ROOT, o.out);
   if (!out.startsWith(path.join(ROOT, 'test-data') + path.sep)) throw new Error('--out phải nằm trong test-data/');
+  const rel = path.relative(path.join(ROOT, 'test-data'), out).split(path.sep);
+  if (rel.length < 2) throw new Error('--out phải nằm trong một thư mục mục đích của test-data/ (vd test-data/photo/…)');
+  if (rel.slice(0, -1).some((d) => /^[A-Za-z][A-Za-z0-9]*-\d+$/.test(d))) throw new Error('--out không đặt theo mã issue: dùng thư mục theo mục đích (test-data/README.md)');
+  if (fs.existsSync(out) && !o.force) throw new Error(`${path.relative(ROOT, out)} đã có trong kho: dùng lại (check) hoặc đặt tên khác`);
   const ext = path.extname(out).slice(1).toLowerCase();
   if (!MIME[ext]) throw new Error('--out phải có đuôi .png, .jpg, .jpeg hoặc .webp');
   const [W, H] = o.size ? parseSize(o.size) : KINDS[kind].size;
@@ -328,7 +336,26 @@ async function make(kind, o) {
   else if (edge && edge !== 'fake-ext') throw new Error(`--edge không hỗ trợ: ${edge}`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, buf);
-  return checkFile(out, kind, { size: [W, H], minBytes, edge: edge?.split(':')[0] });
+  const r = await checkFile(out, kind, { size: [W, H], minBytes, edge: edge?.split(':')[0] });
+  if (r.ok) r.indexed = addIndexRow(r, kind, o, edge);
+  return r;
+}
+
+// Thêm một dòng vào Index của test-data/README.md (bỏ qua nếu README không có Index hoặc file đã có dòng).
+function addIndexRow(r, kind, o, edge) {
+  const readme = process.env.QA_TEST_DATA_INDEX || path.join(ROOT, 'test-data', 'README.md');
+  if (!fs.existsSync(readme)) return false;
+  const text = fs.readFileSync(readme, 'utf8');
+  const file = path.relative(path.join(ROOT, 'test-data'), path.resolve(ROOT, r.file)).split(path.sep).join('/');
+  if (!/^## Index/m.test(text) || text.includes(`| \`${file}\` |`)) return false;
+  const size = r.bytes >= 1024 * 1024 ? `${(r.bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(r.bytes / 1024))} KB`;
+  const mp = r.width && r.height ? (r.width * r.height / 1e6).toFixed(2) : '—';
+  const topic = o.topic && o.topic !== true ? o.topic : [kind, o.subject].filter((x) => x && x !== true).join(', ');
+  const how = `make_image.mjs ${kind}${o.subject && o.subject !== true ? ` --subject ${o.subject}` : ''}${edge ? ` --edge ${edge}` : ''}`;
+  const used = o.used && o.used !== true ? o.used : '—';
+  const row = `| \`${file}\` | ${file.split('/').slice(0, -1).join('/')} | ${({ jpg: 'JPEG', jpeg: 'JPEG' })[r.format] || (r.format || '?').toUpperCase()} | ${r.width && r.height ? `${r.width}×${r.height}` : '—'} | ${size} | ${mp} | không | ${topic} | ${how} | ${new Date().toISOString().slice(0, 10)} | ${used} |`;
+  fs.writeFileSync(readme, text.replace(/\n*$/, '\n') + row + '\n');
+  return true;
 }
 
 async function main() {

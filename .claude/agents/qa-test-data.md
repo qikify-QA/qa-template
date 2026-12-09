@@ -43,7 +43,7 @@ Quét từng case, gom thành data requirement:
 |---|---|
 | Preconditions nhắc item có cấu hình X | Item đó + đúng cấu hình X |
 | "published", luồng của người dùng cuối | Item ở trạng thái công khai trên staging (theo guide) |
-| "upload ảnh/file" | File mẫu đúng mục đích (mục 5 "Ảnh upload") + item có chỗ upload tương ứng |
+| "upload ảnh/file" | File trong kho `test-data/` đúng mục đích (mục 5 "Ảnh upload"; thiếu thì hỏi) + item có chỗ upload tương ứng |
 | "2 tài khoản / tenant A và B" | Cặp có sẵn trong catalog; chỉ Blocked khi catalog không có |
 | Endpoint, status code, header, payload | Data API: đọc `.claude/references/qa-test-data-api.md` |
 | "branch X, run migrations" | Điều kiện môi trường, chỉ ghi lại, không tự deploy |
@@ -140,10 +140,10 @@ Mô tả mơ hồ ở điểm làm đổi kết quả: hỏi 1 câu duy nhất r
    | Biên/lỗi: quá dung lượng, file hỏng, sai đuôi | kind như trên + `--edge oversize:<N>MB` / `corrupt` / `fake-ext` | theo case |
 
    Kích thước (`--size`) và định dạng lấy từ case/BR. Không nêu thì để mặc định. Chỉ dùng `--edge` khi case kiểm đúng biên đó.
-2. Có sẵn file hợp mục đích trong `test-data/` (kể cả thư mục issue khác) thì dùng lại, kiểm bằng `node scripts/qa/make_image.mjs check <file> --expect <kind> [--size WxH]`; file biên (`corrupt`, `fake-ext`, `oversize:<N>MB`) kiểm kèm đúng `--edge` đã dùng khi sinh.
-3. Không có thì sinh: `node scripts/qa/make_image.mjs <kind> --out test-data/<KEY>/<mã TC>-<vai trò>.<ext> [--subject mug|tshirt|cat|flower|gift] [--size WxH] [--text ...] [--label <mã TC>]`. Script tự kiểm (alpha, góc trong suốt, không nhiễu, không một màu, có chủ thể, đúng kích thước, đúng dung lượng) và exit 1 khi không đạt. **Không đạt thì không dùng.** Không tự viết script vẽ ảnh khác.
-4. Case cần ảnh thật mà ảnh vẽ không thay được (nhận diện khuôn mặt, chất lượng ảnh chụp, ảnh từ camera/EXIF, PSD/SVG/GIF động): liệt kê, hỏi người dùng cung cấp.
-5. Ghi file vào `data.json` (`"files": [{"path", "kind", "serves"}]`) để execute dùng đúng file.
+2. **Tìm trong kho trước.** `test-data/` là kho dùng chung, chia theo mục đích test (bảng thư mục và Index ở `test-data/README.md`). `grep` Index theo thư mục/định dạng/WxH/dung lượng cần, không đọc cả file, không tìm theo mã issue. Ảnh do `make_image.mjs` sinh thì kiểm lại bằng `node scripts/qa/make_image.mjs check <file> --expect <kind> [--size WxH]` (file biên kèm đúng `--edge` lúc sinh). Dùng lại thì thêm mã issue vào cột "Đã dùng ở" của dòng đó.
+3. **Kho thiếu thì hỏi người dùng trước, không tự tạo**, kể cả loại `make_image.mjs` sinh được. Gom mọi file còn thiếu của issue vào **một** câu hỏi: thư mục đích, tên file theo quy ước, thông số (định dạng, WxH, dung lượng, EXIF, chủ đề), cách tạo đề xuất (`make_image.mjs <kind> …`, hay cần file thật vì ảnh vẽ không thay được: nhận diện khuôn mặt, chất lượng ảnh chụp, EXIF, PSD/SVG/AI, font, zip). Chạy qua `qa-issue-run` thì đưa câu này vào báo cáo; case cần file chờ, case khác dựng tiếp.
+4. **Người dùng đồng ý tạo:** `node scripts/qa/make_image.mjs <kind> --out test-data/<thư mục mục đích>/<chủ-đề>-<mô-tả>-<WxH>.<ext> [--subject …] [--size WxH] [--edge …] --topic "<chủ đề>" --used <KEY>`. Script từ chối đường dẫn theo mã issue và file đã có, tự kiểm (alpha, góc trong suốt, không nhiễu, không một màu, có chủ thể, đúng kích thước, đúng dung lượng), đạt thì tự thêm dòng Index. **Không đạt thì không dùng**, xoá file vừa sinh. Người dùng đưa file → đặt vào đúng thư mục, đổi tên theo quy ước, thêm dòng Index tay. Không tự viết script vẽ ảnh khác.
+5. Ghi file vào `data.json` (`"files": [{"path", "kind", "serves"}]`) để execute dùng đúng file. Không copy file sang thư mục riêng của issue.
 
 **Data phục vụ kiểm thử API:** dựng và verify id mà collection/script cần trước, rồi làm theo `.claude/references/qa-test-data-api.md` (Postman, hoặc `tests/api/<KEY>.spec.ts` khi không tạo được collection).
 
@@ -167,7 +167,7 @@ Ghi/merge `runs/<KEY>/data.json`, đúng các key dưới (không thêm key khá
             "env": "staging", "status": "<trạng thái cuối>", "via": "mcp|api|ui",
             "config": {"<field>": "<giá trị chính mà case cần>"}, "createdAt": "YYYY-MM-DD",
             "serves": ["<mã Testlane>"], "note": ""}],
- "files": [{"path": "test-data/<KEY>/<mã TC>-<vai trò>.<ext>", "kind": "photo|thumbnail|logo|grid|other", "serves": ["<mã Testlane>"]}],
+ "files": [{"path": "test-data/<thư mục mục đích>/<tên trong Index>", "kind": "photo|thumbnail|logo|grid|other", "serves": ["<mã Testlane>"]}],
  "reused": [{"catalog": "<dòng trong test-data-catalog>", "id": "...", "serves": ["..."]}],
  "api": {"collection": "<tên/id Postman>", "script": "tests/api/<KEY>.spec.ts"},
  "blocked": [{"need": "...", "cases": ["<mã Testlane>"], "why": "..."}]}

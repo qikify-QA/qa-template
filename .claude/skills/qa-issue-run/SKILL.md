@@ -145,6 +145,7 @@ Sau P6 → gọi agent `qa-prod-verify` chế độ **author** (prompt: key, `ru
 
 ### Sau deploy — verify production (người dùng gọi trong chat)
 Người dùng báo "đã deploy PROJ-123, PROJ-124" → gọi `qa-prod-verify` chế độ **verify** với **cả danh sách** một lần (runner gộp spec, bỏ trùng, chạy song song). Pass hết → agent đặt `done` (CCR đã submit ở P6). Còn fail → `waiting-for-dev`. Task chưa có P6–P7 → làm trước rồi verify. `phase = prod-verified` (= done) / `prod-failed` / `prod-not-run` (chưa kết luận: thiếu fixture/session — task giữ `ready-to-deploy`).
+- Issue sang `prod-verified`: chạy `node scripts/qa/cleanup.mjs <KEY>` (chạy thử), đưa tổng dung lượng + danh sách vào báo cáo và hỏi "dọn?". Người dùng đồng ý thì `--apply`. Script không đụng `tests/` (spec production), `test-data/` và data trên môi trường.
 
 ### Gate 2 — báo cáo cuối
 Một tin, gom mọi issue. Phần kết quả **chép nguyên** từ `results.md` (template ở `qa-execute-testcase` mục "Báo cáo cuối"), không viết lại:

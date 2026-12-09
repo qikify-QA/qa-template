@@ -86,7 +86,9 @@ Helper riêng của product đặt ở `scripts/qa/product/<product>.mjs`, xem [
 | `tests/e2e/` | Test Playwright của team |
 | `tests/prod/` | Spec và cấu hình verify production |
 
-Không commit: `.env`, `.mcp.json`, `runs/`, `evidence/`, `test-data/`, `.claude/test-data-catalog.md`.
+Không commit: `.env`, `.mcp.json`, `runs/`, `evidence/`, file trong `test-data/` (chỉ commit `test-data/README.md`: thư mục theo mục đích, quy ước tên, Index), `.claude/test-data-catalog.md`.
+
+`test-data/` là kho file mẫu dùng chung cho mọi issue, chia theo mục đích test; thiếu file thì agent hỏi rồi mới tạo và thêm vào kho. Dọn file tạm sau khi issue xong: `node scripts/qa/cleanup.mjs` (chạy thử) → `--apply`; không xoá `tests/` và `test-data/`.
 
 ## Tự học
 
