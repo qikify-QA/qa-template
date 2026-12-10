@@ -261,7 +261,7 @@ Không bao giờ giả định bản fix đã chạy trên môi trường. Kiể
 - **Case `failed` hoặc `blocked`: luôn chụp `browser_take_screenshot` ngay lúc quan sát được, nếu điều kiện cho phép.** Không để tới lúc bị hỏi mới tái hiện. Case `passed` không bắt buộc ảnh.
 - **Ảnh luôn lưu vào `<project root>/evidence/<KEY>/`, tạo folder nếu chưa có.** Không để ở scratchpad (thư mục tạm, sẽ mất) hay ở root project. Đặt tên `<mã TC Testlane>-<mô-tả-ngắn>.png`, ví dụ `TC-PROJ-1234-search-empty.png` (nhiều ảnh một case thì thêm `-2`).
 - Ảnh/file ghi đường dẫn tương đối từ gốc repo trong `actualResult` (dòng `Evidence`) + `results.md`.
-- File upload lấy từ `files` trong `runs/<KEY>/data.json`, rồi tới `test-data/`. Thiếu ảnh thì sinh đúng mục đích theo mục "Ảnh upload" của `.claude/agents/qa-test-data.md` (`scripts/qa/make_image.mjs`), không tự vẽ ảnh khác. Loại file khác thì hỏi người dùng.
+- File upload lấy từ `files` trong `runs/<KEY>/data.json`, rồi tra Index của kho `test-data/README.md`. Kho thiếu thì **hỏi người dùng** (thông số + cách tạo đề xuất) theo mục "Ảnh upload" của `.claude/agents/qa-test-data.md`; case cần file đó chờ, không tự vẽ ảnh khác.
 
 ### 4. Ghi kết quả + đồng bộ Testlane
 Theo `.claude/testlane-status-sync.md` (cả khi được gọi lẻ, không qua `qa-issue-run`):

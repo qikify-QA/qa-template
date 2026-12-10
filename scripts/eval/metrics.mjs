@@ -64,7 +64,8 @@ function measure(d) {
     tokens: tokens(d, from, to),
     cases: cases.length,
     unconfirmed: cases.filter(c => (c.labels || []).includes('expected-unconfirmed')).length,
-    BR: rows(rd(d, 'analysis.md'), /^\|\s*\**BR\d+/), IA: rows(rd(d, 'analysis.md'), /^\|\s*\**IA\d+/),
+    BR: rows((rd(d, 'analysis.md') || '').split(/^#+\s*\d*\.?\s*BR cho CCR/m)[0], /^\|\s*\**BR\d+/), // không đếm lại BR ở bảng "BR cho CCR"
+    IA: rows(rd(d, 'analysis.md'), /^\|\s*\**IA\d+/),
     A: rows(dec, /^\|\s*\**A\d+/), Q: rows(dec, /^\|\s*\**Q\d+/),
     reviewChanges: review?.changes?.length ?? null, reviewQuestions: review?.questions?.length ?? null,
     passed: count('passed'), failed: count('failed'), blocked: count('blocked'),

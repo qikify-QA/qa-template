@@ -88,8 +88,8 @@ Gọi skill `qa-requirement-analysis` (tool `Skill`, args: `<KEY> — gọi từ
 Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs/<KEY>/analysis.md`). Mỗi case truy về một mục scope (`BR`/`IA`/`R`) của bản phân tích, có `source` cho expected, không case ngoài scope, không trần số lượng; nhãn `expected-unconfirmed` / `env-blocked`; mã `A`/`Q`. Skill đó tự chạy nháp → `lint_cases.mjs` (`phase = cases-drafted`) → agent `qa-testcase-review` review **analysis + case đúng một lần** (`phase = cases-reviewed`) → tạo lên Testlane các case không chờ `Q`, ghi `testcases.json` (`phase = cases-created`). Câu hỏi của reviewer đã thành `A`/`Q` trong `decisions.md`, đi chung Gate 1; không có vòng review thứ hai.
 
 ### Gate 1 — một lần duy nhất
-- **Tự qua** khi `Readiness = Ready` và không có câu blocking: ghi `decisions.md` "Gate 1: auto-pass (Ready)", `gate1 = auto-pass`, đi tiếp không báo. Assumption đang dùng không bị bỏ qua: chúng hiện ở Gate 2 để người dùng thấy (im lặng = đồng ý).
-- **Còn câu blocking** → gửi **một** tin **cho người dùng trong chat**, gom tất cả issue trong lượt. Tin có sẵn bản nháp comment gửi Dev (tiếng Anh, chỉ Q và A, format `qa-report-bug` mục 4) sinh từ các dòng chưa trả lời của `decisions.md`. Skill **chỉ đăng comment Jira khi người dùng duyệt đúng bản nháp** ("post"/"đăng", có thể chỉ một số issue); không gửi Dev qua kênh nào khác.
+- **Tự qua** khi `Readiness = Ready` và không có câu blocking: ghi `decisions.md` "Gate 1: auto-pass (Ready)", `gate1 = auto-pass`, đi tiếp. Còn `A` chưa gửi Dev → gửi **một** tin ngắn, không chặn flow: `## Assumption — <KEY>` + `**Cần bạn:** gửi các assumption này cho Dev? ("post" / sửa gì / "không")` + bản nháp `qa-report-bug` mục 4 (chỉ khối Assumptions). Nhiều issue thì gom một tin. Assumption vẫn hiện ở Gate 2 (im lặng = đồng ý).
+- **Còn câu blocking** → gửi **một** tin **cho người dùng trong chat**, gom tất cả issue trong lượt. Tin có sẵn bản nháp comment gửi Dev (tiếng Anh, chỉ Q và A, format `qa-report-bug` mục 4) sinh từ các dòng chưa trả lời và chưa gửi của `decisions.md`. Skill **chỉ đăng comment Jira khi người dùng duyệt đúng bản nháp** ("post"/"đăng", có thể chỉ một số issue); không gửi Dev qua kênh nào khác.
   ```
   ## Gate 1 — <KEY>, <KEY>
   **Cần bạn:** duyệt comment gửi Dev ("post" / sửa gì), hoặc tự trả lời Q (đúng/sai là đủ).
@@ -106,10 +106,10 @@ Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input r
 - Không có câu trả lời tới lúc Gate 2 → các case đó để `not-run`, liệt kê ở Gate 2.
 
 ### P3 — Dựng data
-Gọi agent `qa-test-data` (prompt: `<KEY>`, `runs/<KEY>/`, title issue nguyên văn, server Playwright + run-id khi chạy song song). Không duyệt Data Plan lại (Gate 1 đã qua), trừ khi plan cần sửa tài nguyên dùng chung đang bị lượt khác giữ. Ghi `data.json`. `phase = data-ready`.
+Gọi agent `qa-test-data` (prompt: `<KEY>`, `runs/<KEY>/`, title issue nguyên văn, server Playwright + run-id khi chạy song song). Không duyệt Data Plan lại (Gate 1 đã qua), trừ khi plan cần sửa tài nguyên dùng chung đang bị lượt khác giữ. Ghi `data.json`. File test-data kho còn thiếu nằm ở `missingFiles` của `data.json` (agent không tự tạo); case cần file đó chờ, case khác đi tiếp. `phase = data-ready`.
 
 ### P4 — Preflight (gom một lần cho mọi issue)
-Gọi agent `qa-execute-testcase` ở **chế độ preflight** cho từng issue (prompt: "CHỈ chạy mục 0 Preflight + mục 2, không chạy case, trả danh sách việc cần người dùng"). Gom kết quả mọi issue → **một** tin cho người dùng nếu có việc cần làm (login/2FA, đổi config môi trường, xác nhận bản đã deploy), dạng `## Preflight — <KEY>, <KEY>` + `**Cần bạn:**` + bảng `| Issue | Việc cần làm | Case bị chặn |`. Issue nào không cần gì thì vào P5 ngay; issue còn chờ việc thì chỉ case phụ thuộc chờ.
+Gọi agent `qa-execute-testcase` ở **chế độ preflight** cho từng issue (prompt: "CHỈ chạy mục 0 Preflight + mục 2, không chạy case, trả danh sách việc cần người dùng"). Gom kết quả mọi issue → **một** tin cho người dùng nếu có việc cần làm (login/2FA, đổi config môi trường, xác nhận bản đã deploy), dạng `## Preflight — <KEY>, <KEY>` + `**Cần bạn:**` + bảng `| Issue | Việc cần làm | Case bị chặn |`. `missingFiles` của mọi issue vào cùng tin này, mỗi file một dòng (thư mục, tên, thông số, cách tạo đề xuất): người dùng đồng ý tạo → chạy đúng lệnh `make_image.mjs` đã đề xuất; người dùng đưa file → đặt vào kho, thêm dòng Index. Xong thì gọi `qa-test-data` dựng bổ sung chỉ cho các case đang chờ file, xoá khỏi `missingFiles`. Issue nào không cần gì thì vào P5 ngay; issue còn chờ việc thì chỉ case phụ thuộc chờ.
 
 ### P5 — Execute
 Gọi agent `qa-execute-testcase` cho mỗi issue, prompt ghi đủ:
@@ -122,7 +122,7 @@ Agent ghi `results.md`, đối chiếu status case với Testlane và đặt sta
 - **Có case `failed`:** lượt execute của issue nào xong là **ngay lúc đó** hiện case lỗi trong chat và hỏi có tạo BUG trên Testlane không (`qa-report-bug` mục 3A), không đợi issue khác hay Gate 2. Trong lúc chờ trả lời, các bước khác vẫn chạy. QA chọn bug nào thì tạo bug đó.
 
 ### Dev báo đã fix (người dùng nói trong chat)
-Người dùng báo "dev đã fix <KEY>" / "đã fix BUG-…" → **không hỏi lại**: `qa-report-bug` mục 3C đặt các BUG đó sang `Done` trên Testlane, rồi gọi `qa-execute-testcase` chạy lại các case của bug đó (lượt "chạy lại sau khi Dev fix", task về `in-progress`). Case pass → task đi tiếp tới `ready-to-deploy` và P6. Case vẫn fail → hiện lại như trên và hỏi có tạo BUG mới không.
+Người dùng báo "dev đã fix <KEY>" / "đã fix BUG-…" → **không hỏi lại**: gọi `qa-execute-testcase` chạy lại các case của bug đó theo đúng steps gốc (lượt "chạy lại sau khi Dev fix", task về `in-progress`), rồi `qa-report-bug` mục 3C: case của bug pass hết → BUG sang `Done`; còn fail → BUG giữ nguyên (không Done, không tạo BUG mới), báo QA "BUG-… vẫn lỗi sau fix". Case pass → task đi tiếp tới `ready-to-deploy` và P6.
 
 ### P6 — CCR, ngay khi task sang `ready-to-deploy`
 Task kết thúc execute ở `ready-to-deploy` (sau Gate 2 nếu có review render) → soạn CCR theo `how-to-request` của qa-knowledge và **submit luôn**, không đợi deploy hay `done`. Mỗi task một CCR. `phase = ccr-submitted` (hoặc `ccr-not-needed`).
@@ -132,7 +132,7 @@ Task kết thúc execute ở `ready-to-deploy` (sau Gate 2 nếu có review rend
   - **Nguồn:** ghi đúng 1 loại mỗi claim. `decisions.md` có câu trả lời PO/Dev thì dùng `po_dev_confirm` và ghi id case ở Locator. Không có thì dùng `test_case` (id case Testlane + ngày chạy staging) kèm **Căn cứ expected**: ticket, comment hoặc spec mà expected dựa vào, lấy từ Notes của case hoặc BR mà `Scope ref` trỏ tới. Ngày nguồn = ngày chạy test hoặc ngày comment, **không** phải ngày resolve ticket. Trích nguyên văn: expected result / actual result của case, câu trả lời trong `decisions.md`.
   - **Object / feature:** key IA của analysis. Key nằm ở dòng `Knowledge gap:` (key local): `feature_key` ghi `MỚI: <slug>`, kèm `name` và `scope` (Thuộc / Không thuộc) lấy từ `node scripts/qa/sync_objects.mjs --show <key>`. Object local: nêu thành ghi chú trong claim, không ghi như key có thật. Không đưa tag mã ticket.
   - **Không hỏi người dùng:** mức gấp `MEDIUM` (dùng `HIGH` chỉ khi CCR sửa một item knowledge đang sai với hành vi vừa verify trên staging), 1 CCR cho task này, chỉ giữ khối có dùng. Ghi các lựa chọn này vào report.
-  - Lưu file: `runs/<KEY>/ccr.md`. Mọi dòng ở mục "BR cho CCR" của analysis đưa vào cùng CCR như một claim (nguồn `po_dev_confirm`, người xác nhận và trích nguyên văn lấy từ bảng). Mục "Cập nhật flow" trong `results.md` và bài học `lessons.mjs list --for-ccr` (của cả product, không chỉ issue này) đưa vào khối C; submit xong `lessons.mjs mark <id..> --status ccr-sent --ref <proposal id>`.
+  - Lưu file: `runs/<KEY>/ccr.md`. Mọi dòng ở mục "BR cho CCR" của analysis đưa vào cùng CCR như một claim (nguồn `po_dev_confirm`, người xác nhận và trích nguyên văn lấy từ bảng). Mục "Cập nhật flow" trong `results.md` và bài học liên quan task này `lessons.mjs list --for-ccr --key <KEY> --objects <key IA của analysis>` đưa vào khối C (bài học không liên quan để cho CCR của task khác); submit xong `lessons.mjs mark <id..> --status ccr-sent --ref <proposal id>`.
 - **Đính vào task:** `get_task_ccr` trước. `ccrStatus = submitted` nghĩa là task đã submit rồi, không đính lại. Lấy lại proposal id: `list_context_board_proposals({ project_id })`, tìm Proposal có `sourceTaskId` = id task Testlane, ghi vào `runs/<KEY>/state.json` (`ccr`). Không tìm thấy thì báo người dùng. Còn lại thì `set_task_ccr_file` (filename `CCR-<YYYY-MM-DD>-<KEY>.md`).
 - **Submit** bằng `submit_task_ccr`. Session chưa có tool này thì dừng ở đây: `phase = ccr-attached`, báo người dùng. **Không** dùng `create_proposal` thay thế, vì proposal tạo kiểu đó mất liên kết với task.
 - **Không** kéo Proposal: để ở `Todo`, context builder tự nhặt (theo `qa-create-ccr`, bản gốc ở qa-knowledge). Phần xử lý sau submit không còn liên quan tới task.
@@ -145,6 +145,7 @@ Sau P6 → gọi agent `qa-prod-verify` chế độ **author** (prompt: key, `ru
 
 ### Sau deploy — verify production (người dùng gọi trong chat)
 Người dùng báo "đã deploy PROJ-123, PROJ-124" → gọi `qa-prod-verify` chế độ **verify** với **cả danh sách** một lần (runner gộp spec, bỏ trùng, chạy song song). Pass hết → agent đặt `done` (CCR đã submit ở P6). Còn fail → `waiting-for-dev`. Task chưa có P6–P7 → làm trước rồi verify. `phase = prod-verified` (= done) / `prod-failed` / `prod-not-run` (chưa kết luận: thiếu fixture/session — task giữ `ready-to-deploy`).
+- Issue sang `prod-verified`: chạy `node scripts/qa/cleanup.mjs <KEY>` (chạy thử), đưa tổng dung lượng + danh sách vào báo cáo và hỏi "dọn?". Người dùng đồng ý thì `--apply`. Script không đụng `tests/` (spec production), `test-data/` và data trên môi trường.
 
 ### Gate 2 — báo cáo cuối
 Một tin, gom mọi issue. Phần kết quả **chép nguyên** từ `results.md` (template ở `qa-execute-testcase` mục "Báo cáo cuối"), không viết lại:
@@ -158,7 +159,7 @@ Assumption đang dùng (im lặng = đồng ý): A1 <giả định> · A2 …
 Q còn mở: Q1 → D07, D08 | không
 ### Chung
 - Môi trường: lỗi staging cần báo Dev · data giữ lại · thay đổi chưa khôi phục được (từ `R finish`)
-- Bài học: mới ghi trong lượt · `chờ xác nhận` (`lessons.mjs list --unconfirmed`) · đề xuất sửa skill (`--for-skill`, kèm đoạn sửa cụ thể)
+- Bài học: mới ghi trong lượt · `chờ xác nhận` (`lessons.mjs list --unconfirmed`) · đề xuất sửa skill (`--for-skill`, kèm đoạn sửa cụ thể; chỉ soạn để đưa thành PR vào `qa-template`, không sửa skill ở máy local)
 ```
 Người dùng trả lời review render / quyết định case → cập nhật case đó rồi tính lại status task. Muốn comment bug cho Dev → `qa-report-bug` 3B.
 
@@ -174,7 +175,7 @@ Người dùng trả lời review render / quyết định case → cập nhật
 
 ## Ranh giới
 
-- Không tạo / sửa issue Jira. Comment Jira chỉ qua `qa-report-bug`, sau khi người dùng đồng ý bản nháp. BUG Testlane chỉ tạo khi người dùng chọn (`qa-report-bug` 3A); đặt BUG `Done` khi người dùng báo Dev đã fix, không hỏi lại (3C).
+- Không tạo / sửa issue Jira. Comment Jira chỉ qua `qa-report-bug`, sau khi người dùng đồng ý bản nháp. BUG Testlane chỉ tạo khi người dùng chọn (`qa-report-bug` 3A); người dùng báo Dev đã fix thì chạy lại case, pass mới đặt BUG `Done`, không hỏi lại (3C).
 - Không xoá test data — chỉ khi người dùng yêu cầu.
 - Không coi workaround là tiêu chí Pass; quan sát mới không tự thành business rule (ghi vào analysis/decisions dưới dạng assumption, chờ xác nhận).
 - Người dùng chỉ bị hỏi ở Gate 1, P4 (nếu có việc cần làm tay), câu đổi setup phát sinh giữa chừng, câu "tạo BUG cho case failed nào" sau mỗi lượt execute, và Gate 2.

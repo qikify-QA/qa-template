@@ -10,7 +10,9 @@ token*.json
 .claude/test-data-catalog.md
 runs/
 evidence/
-test-data/
+test-data/**
+!test-data/**/
+!test-data/README.md
 playwright/.auth/
 .playwright-profile*/
 .playwright-mcp/

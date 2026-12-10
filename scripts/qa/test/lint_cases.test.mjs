@@ -147,6 +147,46 @@ test('scenario phải mở đầu bằng loại case', () => {
   assert.doesNotMatch(all, /D03: scenario/);
 });
 
+test('--analysis: AC chỉ nhắc ở Tóm tắt hay Risks thì chưa tính là phủ', () => {
+  const analysis = '### 1. Tóm tắt\nTicket có AC2, C1.\n' + ANALYSIS.replace('| AC #2 |', '| — |').replace('| security |', '| security, liên quan AC2 C1 |');
+  const r = lintAnalysis('PROJ-14', TICKET, analysis);
+  const all = r.errors.join('\n');
+  assert.match(all, /AC2: chưa có BR/);
+  assert.match(all, /C1: chưa có BR/);
+});
+
+test('case thêm sau (added) đi tiếp số cuối, không xét thứ tự priority', () => {
+  const base = [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { priority: 'Medium', scopeRef: ['IA1'] })];
+  setup('PROJ-15', [...base, tc(4, { added: true, expected: 'Tên 4 mới' })]);
+  let r = lint('PROJ-15');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+  setup('PROJ-16', [...base, tc(7, { added: true, expected: 'x' })]);
+  assert.match(lint('PROJ-16').errors.join('\n'), /ID nháp phải là D04 \(case thêm sau/);
+  setup('PROJ-17', [base[0], tc(2, { added: true, expected: 'x' }), tc(3, { priority: 'Medium', scopeRef: ['IA1'] })]);
+  assert.match(lint('PROJ-17').errors.join('\n'), /lô đầu phải đứng trước/);
+});
+
+test('output thường: mỗi lỗi một dòng', () => {
+  setup('PROJ-18', [tc(2), tc(5)]);
+  const r = spawnSync('node', [SCRIPT, 'PROJ-18'], { encoding: 'utf8', env: { ...process.env, QA_RUNS_DIR: runs } });
+  const lines = r.stdout.split('\n');
+  assert.ok(lines.includes('## Lỗi (sửa hết trước khi review)'));
+  assert.ok(lines.filter(l => l.startsWith('- D')).length >= 2);
+});
+
+test('case dropped giữ số ID, không bị lint nội dung', () => {
+  setup('PROJ-19', [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { priority: 'Low', scopeRef: ['BR9'], dropped: true }), tc(4, { priority: 'Medium', scopeRef: ['IA1'] })]);
+  const r = lint('PROJ-19');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+});
+
+test('lô nháp format cũ (TC-PROJ-001, chưa có [Loại]) vẫn qua; case dropped không bị bắt nhãn loại', () => {
+  setup('PROJ-20', [tc(1, { internalId: 'TC-PROJ-001', scenario: 'Save name' }), tc(2, { internalId: 'TC-PROJ-002', scenario: 'Empty name', expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' })]);
+  assert.equal(lint('PROJ-20').code, 0, lint('PROJ-20').errors.join('\n'));
+  setup('PROJ-21', [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { scenario: 'no tag', dropped: true })]);
+  assert.doesNotMatch(lint('PROJ-21').errors.join('\n'), /D03: scenario/);
+});
+
 const MATRIX = `| V1 | Image effect | none, grayscale, sepia, blur | BR1 | mỗi giá trị | probe staging — dropdown Effect |
 | V2 | Shape | circle, square, heart | BR1 | đại diện: square — cùng hàm crop (comment Dev 2026-12-01) | qa-knowledge KB-9 |
 | K1 | decision | effect=blur + shape=heart | BR1 | Blur giữ viền heart |
@@ -158,21 +198,21 @@ const setupMatrix = (key, cases, matrix = MATRIX) => {
 };
 
 test('ma trận cấu hình: phủ đủ mọi giá trị, đại diện và kết hợp thì qua', () => {
-  setupMatrix('PROJ-20', [
+  setupMatrix('PROJ-30', [
     tc(1, { values: ['V1=*', 'V2=square'] }),
     tc(2, { scenario: '[Edge] Blur on heart', expected: 'Viền giữ nguyên', values: ['K1'] }),
     tc(3, { scenario: '[Boundary] Name 50/51 chars', expected: '51 bị chặn' }),
     tc(4, { scenario: '[Validation] Empty name', expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }),
   ]);
-  const r = lint('PROJ-20');
+  const r = lint('PROJ-30');
   assert.equal(r.code, 0, r.errors.join('\n'));
   assert.deepEqual(r.configCoverage[0].values.map(v => v.cases), [['D01'], ['D01'], ['D01'], ['D01']]);
   assert.equal(r.configCoverage[1].values.find(v => v.value === 'heart').required, false);
 });
 
 test('ma trận cấu hình: giá trị chưa có case, kết hợp chưa có case là lỗi; thiếu Boundary là cảnh báo', () => {
-  setupMatrix('PROJ-21', [tc(1, { values: ['V1=sepia', 'V2=square'] }), tc(2, { expected: 'x', values: ['V1=glow'] })]);
-  const r = lint('PROJ-21');
+  setupMatrix('PROJ-31', [tc(1, { values: ['V1=sepia', 'V2=square'] }), tc(2, { expected: 'x', values: ['V1=glow'] })]);
+  const r = lint('PROJ-31');
   assert.equal(r.code, 1);
   const all = r.errors.join('\n');
   assert.match(all, /V1: giá trị "none"/);
@@ -184,11 +224,11 @@ test('ma trận cấu hình: giá trị chưa có case, kết hợp chưa có ca
 });
 
 test('ma trận cấu hình: danh sách không đủ, đại diện không lý do là lỗi', () => {
-  setupMatrix('PROJ-22', [tc(1)], `| V1 | Effect | sepia, blur, … | BR1 | mỗi giá trị | probe |
+  setupMatrix('PROJ-32', [tc(1)], `| V1 | Effect | sepia, blur, … | BR1 | mỗi giá trị | probe |
 | V2 | Shape | circle, square | BR1 | đại diện: square — | probe |
 | V3 | Font | a | BR9 | mỗi giá trị | |
 `);
-  const all = lint('PROJ-22').errors.join('\n');
+  const all = lint('PROJ-32').errors.join('\n');
   assert.match(all, /V1: liệt kê đủ/);
   assert.match(all, /V2: gộp "đại diện" phải ghi lý do/);
   assert.match(all, /V3: thiếu nguồn/);

@@ -12,12 +12,16 @@
  *       Trùng (cùng product + kind + lesson/signal) → tăng `seen`, thêm key, không thêm dòng.
  *   node scripts/qa/lessons.mjs list [--kind a,b] [--objects a,b] [--max 15] [--json]
  *       Bài học còn hiệu lực (pending / ccr-sent / proposed) của product: process + product-wide + khớp object.
- *   node scripts/qa/lessons.mjs list --for-ccr      # scope product, pending, không còn chờ xác nhận
+ *   node scripts/qa/lessons.mjs list --for-ccr --key <KEY> [--objects a,b]
+ *       scope product, pending, không còn chờ xác nhận, và liên quan task: ghi từ task này (key) hoặc trùng object
+ *       của task (IA). Bài học không liên quan để lại cho CCR của task khác.
  *   node scripts/qa/lessons.mjs list --for-skill    # scope process, pending, seen >= 2
  *   node scripts/qa/lessons.mjs list --unconfirmed  # needsConfirm chưa được xác nhận
  *   node scripts/qa/lessons.mjs mark <id..> [--status ccr-sent|proposed|merged|rejected] [--ref <proposal/commit>] [--confirmed]
  *
  * Product: --product, mặc định QA_PRODUCT (env hoặc .env).
+ * Ghi đồng thời (nhiều agent song song): add/mark khoá file `_lessons.jsonl.lock` quanh đoạn đọc-sửa-ghi và ghi qua
+ * file tạm + rename, nên không mất dòng và không để lại dòng JSON hỏng.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,8 +47,34 @@ function envProduct() {
 }
 const product = opt('product') || envProduct();
 
-const load = () => (fs.existsSync(FILE) ? fs.readFileSync(FILE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
-const save = rows => { fs.mkdirSync(path.dirname(FILE), { recursive: true }); fs.writeFileSync(FILE, rows.map(r => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '')); };
+const load = () => {
+  if (!fs.existsSync(FILE)) return [];
+  const rows = [];
+  fs.readFileSync(FILE, 'utf8').split('\n').filter(Boolean).forEach((l, i) => {
+    try { rows.push(JSON.parse(l)); } catch { console.error(`Bỏ qua dòng ${i + 1} hỏng trong ${FILE}`); }
+  });
+  return rows;
+};
+const save = rows => {
+  const tmp = `${FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, rows.map(r => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
+  fs.renameSync(tmp, FILE);
+};
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function withLock(fn) {
+  fs.mkdirSync(path.dirname(FILE), { recursive: true });
+  const lock = `${FILE}.lock`;
+  const t0 = Date.now();
+  for (;;) {
+    try { fs.closeSync(fs.openSync(lock, 'wx')); break; } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 10000) { fs.rmSync(lock, { force: true }); continue; } } catch { continue; }
+      if (Date.now() - t0 > 30000) die(`Không lấy được khoá ${lock} sau 30s (xoá file đó nếu không còn lệnh nào đang chạy)`);
+      sleep(20 + Math.random() * 30);
+    }
+  }
+  try { return fn(); } finally { fs.rmSync(lock, { force: true }); }
+}
 const norm = s => String(s || '').toLowerCase().replace(/[`"'.,;:()]/g, '').replace(/\s+/g, ' ').trim();
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -59,6 +89,10 @@ function add() {
   if (L.kind === 'block' && !(L.fix && L.verify)) die('block cần signal, fix, verify');
   const prod = scope === 'process' ? null : (L.product || product);
   if (scope === 'product' && !prod) die('Không biết product: đặt QA_PRODUCT hoặc truyền --product');
+  withLock(() => addLocked(L, scope, text, prod));
+}
+
+function addLocked(L, scope, text, prod) {
   const rows = load();
   const dup = rows.find(r => r.kind === L.kind && r.product === prod && r.status !== 'rejected' && norm(r.kind === 'block' ? r.signal : r.lesson) === norm(text));
   if (dup) {
@@ -85,10 +119,13 @@ function select(rows) {
   const kinds = csv(opt('kind'));
   const objs = csv(opt('objects'));
   const forCcr = opt('for-ccr'), forSkill = opt('for-skill'), unconf = opt('unconfirmed');
+  const key = typeof opt('key') === 'string' ? opt('key') : null;
+  if (forCcr && !key) die('--for-ccr cần --key <KEY> (chỉ lấy bài học liên quan task này)');
   return rows.filter(r => {
     if (r.scope === 'product' && product && r.product !== product) return false;
     if (kinds.length && !kinds.includes(r.kind)) return false;
-    if (forCcr) return r.scope === 'product' && r.status === 'pending' && (!r.needsConfirm || r.confirmed);
+    if (forCcr) return r.scope === 'product' && r.status === 'pending' && (!r.needsConfirm || r.confirmed)
+      && ((r.keys || []).includes(key) || (r.objects || []).some(o => objs.includes(o)));
     if (forSkill) return r.scope === 'process' && r.status === 'pending' && (r.seen || 1) >= 2;
     if (unconf) return OPEN.has(r.status) && r.needsConfirm && !r.confirmed;
     if (!OPEN.has(r.status)) return false;
@@ -118,6 +155,10 @@ function mark() {
   if (!ids.length) die('mark cần ít nhất một id (L1, L2…)');
   const status = opt('status');
   if (status !== undefined && !['pending', 'ccr-sent', 'proposed', 'merged', 'rejected'].includes(status)) die('status không hợp lệ');
+  withLock(() => markLocked(ids, status));
+}
+
+function markLocked(ids, status) {
   const rows = load();
   for (const id of ids) {
     const r = rows.find(x => x.id === id);

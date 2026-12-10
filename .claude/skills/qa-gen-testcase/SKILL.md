@@ -222,7 +222,7 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
      "scopeRef": ["BR2"], "source": "AC2", "labels": ["expected-unconfirmed"], "codes": ["A2"], "status": "not-run"}]}
   ```
   Lấy `testlaneId` từ kết quả `create_test_cases`. Không hỏi người dùng giữa chừng.
-- **Khi PO trả lời Q/A** (cập nhật từ `decisions.md`): case `pending` của câu `Q` đó → sửa trong draft theo đáp án (bỏ nhãn `expected-unconfirmed` nếu đã có nguồn, source = câu trả lời), chạy lint, rồi `create_test_cases` các case còn cần; case thành thừa thì bỏ khỏi draft, không tạo. Case đã có trên Testlane (mã `A`) → `update_test_case` sửa đúng case đó; thừa → `skipped` + lý do. Đáp án cần case mới → `create_test_case` lẻ.
+- **Khi PO trả lời Q/A** (cập nhật từ `decisions.md`): case `pending` của câu `Q` đó → sửa trong draft theo đáp án (bỏ nhãn `expected-unconfirmed` nếu đã có nguồn, source = câu trả lời), chạy lint, rồi `create_test_cases` các case còn cần; case thành thừa thì gắn `"dropped": true` trong draft (không xoá, để số ID các case khác giữ nguyên), không tạo. Case đã có trên Testlane (mã `A`) → `update_test_case` sửa đúng case đó; thừa → `skipped` + lý do. Đáp án cần case mới → thêm vào **cuối** draft với `"added": true`, ID đi tiếp số cuối (không đánh số lại case đã có), lint, rồi `create_test_case` lẻ. Case bổ sung sau Gate 1 vì lý do khác cũng làm như vậy.
 - Nếu một tool Testlane lỗi (không phải member, field không hợp lệ, v.v.), báo rõ lỗi và dừng đúng chỗ — không tiếp tục tạo lộn xộn.
 
 ---
