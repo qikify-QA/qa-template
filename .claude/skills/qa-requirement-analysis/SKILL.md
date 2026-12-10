@@ -117,7 +117,7 @@ Self-resolved, Assumptions (`A`) và Blocking Questions (`Q`) **chỉ ghi ở `d
 
 Ghi file như mục "Vị trí trong quy trình QA"; không có issue key (mô tả tự do) thì chỉ trả trong chat. Mã ở cột đầu mỗi bảng (`BR1`, `IA1`, `R1`, `A1`, `Q1`) là bắt buộc, vì `scripts/qa/lint_cases.mjs` đọc mã theo đúng dạng `| BR1 |` để kiểm Scope ref của test case.
 
-**Kiểm độ phủ ticket trước khi trả về (không tốn token):** `node scripts/qa/lint_cases.mjs <KEY> --analysis`. Mọi `AC`/`C` trong `ticket.md` phải được một BR, một dòng Out of Scope hoặc một A/Q trỏ tới; BR không được trỏ tới mã không có. Sửa tới khi exit 0. Lỗi "chưa có BR" thường là bỏ sót yêu cầu, không phải lỗi format: thêm BR, hoặc ghi vào Out of Scope kèm lý do.
+**Kiểm độ phủ ticket trước khi trả về (không tốn token):** `node scripts/qa/lint_cases.mjs <KEY> --analysis`. Mọi `AC`/`C` trong `ticket.md` phải được một BR, một dòng Out of Scope hoặc một A/Q trỏ tới; BR không được trỏ tới mã không có; bảng `V`/`K` đúng dạng (đủ giá trị, có nguồn, BR tồn tại). Sửa tới khi exit 0. Lỗi "chưa có BR" thường là bỏ sót yêu cầu, không phải lỗi format: thêm BR, hoặc ghi vào Out of Scope kèm lý do.
 
 ### `analysis.md`
 
@@ -135,6 +135,16 @@ Ba dòng này được chép nguyên vào đầu Gate 1 và Gate 2.
 |---|---|---|---|
 | BR1 | … | required, min/max, format, mặc định, thông báo lỗi, trạng thái UI (nếu có) | AC2 / C1 / qa-knowledge <kb_id> / A1 |
 Chỉ rule đã có nguồn ở bậc 1–2 của thang quyết định, hoặc dựa trên assumption (ghi mã `A` ở cột Nguồn). Flow chính/phụ viết vào rule nếu nó đổi kết quả; không chép lại mô tả ticket.
+
+#### Biến cấu hình (V) — bỏ bảng nếu không có
+| Mã | Biến | Giá trị (liệt kê đủ) | BR | Phủ | Nguồn danh sách |
+|---|---|---|---|---|---|
+| V1 | Image effect | none, grayscale, sepia, blur | BR2 | mỗi giá trị | probe staging — dropdown Effect |
+
+#### Kết hợp / trạng thái (K) — bỏ bảng nếu không có
+| Mã | Loại | Điều kiện / chuyển trạng thái | BR | Kết quả |
+|---|---|---|---|---|
+| K1 | decision / state / pairwise | plan=Free + effect=vintage | BR2 | Effect khoá |
 
 ### 3. Impacted Areas
 | Mã | object_key/feature_key | Đường ảnh hưởng | Trạng thái |
@@ -164,6 +174,7 @@ Không có thì ghi "Không có".
 ```
 
 Quy tắc cho từng mục:
+- **Kỹ thuật test (V, K, ngưỡng):** với mỗi BR, chạy bảng kích hoạt ở `.claude/skills/qa-gen-testcase/references/test-techniques.md`. Biến nào có danh sách giá trị đổi được kết quả (option, filter, effect, loại, role, plan, viewport…) → một dòng `V` với **đủ mọi giá trị**, lấy từ UI/API staging (probe read-only) hoặc knowledge, ghi nguồn; không "…"/"etc". Gộp `đại diện` chỉ khi có nguồn nói cùng kết quả. Kết quả phụ thuộc ≥ 2 điều kiện, có chuyển trạng thái, hoặc ≥ 3 biến tương tác → dòng `K`. Ngưỡng (min/max, size, độ dài) ghi rõ số ở cột Ràng buộc. Lint bắt giá trị/tổ hợp chưa có case, nên bảng này quyết định độ phủ: thiếu ở đây là thiếu ở case.
 - **Impacted Areas:** mỗi IA ghi kèm `object_key/feature_key` (ưu tiên key của knowledge, thiếu thì tạo key local). Tra `<knowledge>/_registry.json` (map từ khoá ticket qua `aliases`; một alias có ở nhiều object thì xét cả các object đó) và tên thư mục `<object>/features/`. Chọn key **theo phạm vi, không theo tên gần giống**: `node scripts/qa/sync_objects.mjs --show <object>[/<feature>]` cho mục tiêu, capability, entry point của từng feature (knowledge) hoặc phạm vi đã ghi (local). Key có sẵn chỉ dùng khi phạm vi của nó **bao trọn** thay đổi của IA. Không xác định được key nào bao trọn → **tạo key mới chính xác**, không gán ép vào key gần đúng (gán sai làm regression chọn sai): feature mới (`--add-feature <object>/<feature>`) khi đúng entity nhưng chưa có chức năng đó; object mới (`--add-object`, kèm `--affects`) khi là entity khác hẳn. Key mới đặt theo **chức năng** (kebab-case; không mã ticket / fix / bug / misc), bắt buộc `--name`, `--scope "Thuộc: … Không thuộc: …"`, `--evidence <KEY>`; đọc cảnh báo key gần giống để không tạo trùng nghĩa. Danh sách key này là tag của task Testlane và là đầu vào chọn regression. Chỉ liệt kê khu vực có **đường ảnh hưởng cụ thể** (dùng chung code/component/data với thay đổi), không liệt kê khu vực "có thể liên quan" chung chung. Dòng `Knowledge gap:` là đầu vào CCR ở P6 (task `ready-to-deploy`): các key đó vào CCR dạng `MỚI: <slug>`.
 - **Out of Scope:** phần ticket/Dev ghi rõ out-of-scope, hành vi cũ không bị thay đổi chạm tới, lỗi có sẵn từ production không thuộc ticket, khu vực không có đường ảnh hưởng. Issue đã ghi rõ scope thì phần ngoài scope chỉ nêu ở đây, không tạo case, data hay regression cho nó, kể cả khi comment gợi ý test của Dev có nhắc tới.
 - **Risks:** chỉ rủi ro có căn cứ trong ticket, knowledge (mục "Rủi ro" của `context.md`, item `KNOWN_DEFECT` cùng feature) hoặc đường ảnh hưởng ở IA. Security/performance chỉ khi có căn cứ thật, vì qa-gen-testcase sinh case security/perf theo đúng mã `R` ở đây.

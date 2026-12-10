@@ -40,13 +40,14 @@ Chưa có bản phân tích mà chỉ có Jira issue → đọc issue và tự x
 - Không gắn được Scope ref → **bỏ**.
 - Kiểm hành vi nằm ở mục **Out of Scope** của bản phân tích → **bỏ**, kể cả khi Dev gợi ý regression phần đó.
 - Kiểm hành vi cũ mà thay đổi không chạm tới (không có đường ảnh hưởng trong Impacted Areas) → **bỏ**.
-- Hai case cùng Scope ref và cùng kiểm một điều kiện, chỉ khác dữ liệu không đổi kết quả → **gộp**.
+- Hai case cùng Scope ref và cùng kiểm một điều kiện, chỉ khác dữ liệu không đổi kết quả → **gộp**. Giá trị khác nhau của một biến `V` **không** phải "dữ liệu không đổi kết quả": không gộp bớt giá trị, chỉ được gom vào cùng một case chạy lần lượt (`values: ["V1=*"]`).
+- **Phủ đủ bảng `V`/`K`:** mỗi giá trị phải phủ của mỗi biến `V` và mỗi dòng `K` có ≥ 1 case khai trong `values`. Giá trị có cùng step và cùng dạng expected → một case, steps có bảng giá trị (`fields` `Test data`) và expected "với từng giá trị: …"; giá trị có expected khác → case riêng. Lint báo **lỗi** giá trị/tổ hợp chưa có case. Kỹ thuật nào áp cho BR nào: `references/test-techniques.md` (biên, bảng quyết định, trạng thái, pairwise, đoán lỗi).
 Bảng **Scope ref → case** do `lint_cases.mjs` in ra (xem "Nháp → lint → review → tạo"); báo cáo cuối có bảng này, để thấy mục scope nào chưa có case và case nào dày bất thường. Muốn đề xuất thêm thì liệt kê ngắn trong chat, không tạo luôn.
 
 Đi từ bản phân tích, không đi từ danh sách loại case. Không rải đủ mọi loại case, không thêm boundary/security/performance phụ chỉ để tăng coverage. Gộp E2E vào happy case khi được:
 
-1. **Mỗi business rule chính → 1 case happy path** (gộp các rule kiểm được trong cùng một lần chạy).
-2. **Negative / Boundary / Validation** chỉ cho rule có ràng buộc dữ liệu thật (min/max, required, format) mà ticket hoặc knowledge nêu.
+1. **Mỗi business rule chính → 1 case happy path** (gộp các rule kiểm được trong cùng một lần chạy), cộng case phủ bảng `V`/`K` của BR đó.
+2. **Negative / Boundary / Validation** cho rule có ràng buộc dữ liệu thật (min/max, required, format) mà ticket hoặc knowledge nêu: biên lấy đủ dưới / đúng / trên ngưỡng; input khớp một mục của checklist đoán lỗi (`references/test-techniques.md`) thì lấy mục đó.
 3. **Edge** chỉ khi bản phân tích nêu trạng thái đặc biệt cụ thể.
 4. **Regression** chỉ cho khu vực `IA` ở Impacted Areas (Confirmed hoặc Assumption có căn cứ), mỗi `IA` thường 1 case kiểm đúng đường ảnh hưởng. Không regression rộng "cho chắc".
 5. **Security** chỉ khi Risks có mã `R` bảo mật tương ứng (IDOR, injection, upload, lộ data…), hoặc issue thuộc nhóm security. **Performance** chỉ khi có `R` hiệu năng hoặc ticket nêu ngưỡng. Khi đó dùng `references/security-performance.md`, chỉ lấy mục khớp rủi ro.
@@ -87,6 +88,7 @@ Sinh mỗi test case dưới dạng các field sau; mục "Map field" bên dư�
 | Steps | Các bước thực hiện, chỉ liệt kê hành động cốt lõi — không diễn giải lý do/ngữ cảnh. Case đơn giản có thể chỉ 1 dòng |
 | Expected Result | Một câu/cụm từ ngắn, cụ thể, verify được ngay — không mô tả lại toàn bộ ngữ cảnh |
 | Scope ref | Mã mục scope trong bản phân tích (`BR2`, `IA1`, `R1`). Bắt buộc |
+| Values | Giá trị cấu hình / tổ hợp case này phủ: `V1=sepia`, `V1=*` (chạy lần lượt mọi giá trị), `K2`. Bắt buộc khi BR có bảng `V`/`K` |
 | Source | Nguồn của expected: `AC2`, `C1` (mã trong ticket.md), `comment Dev YYYY-MM-DD`, `qa-knowledge <kb_id>`, `BR2`, hoặc mã `A`/`Q`. Trống chỉ khi gắn `expected-unconfirmed` |
 | Labels | `expected-unconfirmed` / `env-blocked` + mã `A1`/`Q1` nếu có. Để trống nếu case có nguồn đầy đủ và chạy được |
 | Notes | Ghi chú thêm nếu có (ví dụ: giới hạn theo gói dịch vụ, lý do của nhãn, nguồn expected) |
@@ -132,9 +134,9 @@ Testlane không xoá được case, nên lô phải đúng **trước** khi tạ
    {"key": "PROJ-123", "cases": [
      {"internalId": "D01", "scenario": "[Happy] Export CSV", "priority": "High",
       "preconditions": ["…"], "steps": ["…"], "expected": "…", "scopeRef": ["BR1"], "source": "AC1",
-      "labels": [], "codes": [], "notes": ""}]}
+      "values": ["V1=*"], "labels": [], "codes": [], "notes": ""}]}
    ```
-2. **Lint (không tốn token):** `node scripts/qa/lint_cases.mjs <KEY>`. Sửa hết **lỗi** rồi chạy lại tới khi exit 0. Cảnh báo "BR/IA chưa có case" thì thêm case hoặc ghi lý do trong báo cáo; cảnh báo trùng thì gộp.
+2. **Lint (không tốn token):** `node scripts/qa/lint_cases.mjs <KEY>`. Sửa hết **lỗi** rồi chạy lại tới khi exit 0. Cảnh báo "BR/IA chưa có case" thì thêm case hoặc ghi lý do trong báo cáo; cảnh báo trùng thì gộp; cảnh báo thiếu `[Boundary]` thì thêm case biên. Bảng "Biến cấu hình | Giá trị | Case" của lint là câu trả lời cho "cấu hình nào chưa test".
 3. **Review một lần:** gọi agent `qa-testcase-review` (tool `Agent`, prompt: `<KEY>`, đường dẫn `runs/<KEY>/`). Agent có ngữ cảnh mới, review **cả analysis lẫn case** trong cùng lượt: BR hiểu đúng `ticket.md`, hợp lý với người dùng, regression đủ theo `affects`, và 6 điều làm sai kết luận của case (nguồn expected, đủ điều kiện BR, scope, trùng, nhãn/mã, chạy được). Trả `runs/<KEY>/review.json`.
 4. **Áp kết quả review, không review lại:** áp mọi `changes` (`edit-analysis`/`add-analysis` sửa `analysis.md` rồi sửa luôn các case trong `cases` của thay đổi đó; IA mới thì thêm case regression); mỗi `questions` thành mã `A` (không đổi scope/setup/expected chính) hoặc `Q` (có đổi) trong `decisions.md`, gắn mã đó vào case. Chạy lint lần cuối (`lint_cases.mjs <KEY>`, bắt lỗi do sửa tay). **Ghi bài học** cho mỗi kiểu lỗi lint đã báo ở bản nháp đầu và mỗi kiểu sửa của reviewer (`.claude/qa-common.md` mục "Tự học"): một dòng mỗi kiểu, không mỗi case. **Không** gọi reviewer vòng hai: điểm còn tranh cãi đã thành `A`/`Q`, người có thẩm quyền trả lời ở Gate 1.
 5. **Tạo lên Testlane** từ draft (mục dưới), ghi `testcases.json`. **Case mang mã `Q` chưa trả lời thì chưa tạo**: giữ trong draft, `testcases.json` ghi `"testlaneId": null, "pending": "Q1"`. Case đó không chạy được trước khi có câu trả lời, mà Testlane không xoá được case, nên tạo sau khi biết đáp án (mục "Khi PO trả lời"). Mọi case `Q` đều chưa trả lời thì vẫn tạo task (status theo file đồng bộ).
@@ -205,14 +207,14 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
 | `priority` | `Priority` | Testlane chỉ có `Low/Medium/High` → **map `Critical` → `High`**; High→High, Medium→Medium, Low→Low |
 | `status` | `Labels` | Mặc định `not-run`. Case `env-blocked` → `skipped` |
 | `actualResult` | — | Chỉ case `env-blocked`: `<p><b>Result:</b> skipped — env-blocked: <reason> (source: guide)</p>` (template `actualResult` ở `qa-execute-testcase` mục 4) |
-| `fields` | `Scope ref`, `Source`, `Labels` | `[{name: "Scope ref", value: "<p>BR2</p>"}, {name: "Source", value: "<p>AC2</p>"}, {name: "Labels", value: "<p>expected-unconfirmed, A2</p>"}]` (Source/Labels chỉ khi có) |
+| `fields` | `Scope ref`, `Source`, `Labels`, `Values` | `[{name: "Scope ref", value: "<p>BR2</p>"}, {name: "Source", value: "<p>AC2</p>"}, {name: "Labels", value: "<p>expected-unconfirmed, A2</p>"}, {name: "Test data", value: "<p>V1 Image effect: none, grayscale, sepia, blur</p>"}]` (Source/Labels/Test data chỉ khi có; `V1=*` thì Test data liệt kê đủ giá trị) |
 
 `Notes` không có field riêng: đi vào dòng nghiêng cuối `expectedResult` như trên. Không có field Module (tính năng đã nằm ở task và tags).
 - Cần thêm data setup dài (bảng dữ liệu seed, ma trận giá trị) thì dùng `fields` với name `Test data` / `Preconditions` / `Environment` thay vì nhồi hết vào `steps`.
 
 ### Sau khi tạo xong
 
-- Báo cho user: task id + title vừa tạo trên Testlane, bảng Scope ref → case (output của lint), số thay đổi reviewer đã áp, **số lượng test case** (kèm khoảng ID Testlane tự sinh), số case `expected-unconfirmed` / `env-blocked`, và mã `A`/`Q` nào đang treo case nào.
+- Báo cho user: task id + title vừa tạo trên Testlane, bảng Scope ref → case và bảng biến cấu hình / tổ hợp → case (output của lint), số thay đổi reviewer đã áp, **số lượng test case** (kèm khoảng ID Testlane tự sinh), số case `expected-unconfirmed` / `env-blocked`, và mã `A`/`Q` nào đang treo case nào.
 - Ghi `runs/<KEY>/testcases.json`:
   ```json
   {"taskId": "...", "taskTitle": "[KEY] ...", "cases": [

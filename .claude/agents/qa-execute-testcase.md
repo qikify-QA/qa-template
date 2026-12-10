@@ -24,6 +24,7 @@ Chỉ **ba** việc được ghi lên Testlane:
 ## Nguyên tắc kết luận (bắt buộc)
 
 - **Chỉ `passed` khi verify ĐỦ MỌI VẾ của expected result.** Verify được một nửa thì không phải pass. Ghi rõ vế nào chưa chạy, status phản ánh đúng thực tế.
+- **Case có field `Test data` liệt kê nhiều giá trị** (biến cấu hình `V`, vd mọi Image effect): chạy **từng giá trị**, không lấy mẫu 1–2 giá trị. `Observed` ghi một dòng mỗi giá trị (`sepia: OK`, `blur: viền mờ lệch 4px`). Một giá trị fail → case `failed`, nêu đúng giá trị. Giá trị chưa chạy → không `passed`.
 - **Không suy luận để lấp chỗ trống.** Chưa rõ yêu cầu, chưa dựng được điều kiện, payload gốc không chạy được thì không tự thay thế rồi kết luận. Đặt case `blocked` kèm câu hỏi cụ thể, **chạy tiếp case khác**. Thời điểm hỏi theo Quy tắc 2b.
 - **Không thay payload rồi coi như tương đương.** WAF chặn payload A mà đổi sang payload B thì chỉ chứng minh cho B. Muốn đổi phải hỏi trước.
 - **Không suy từ hành vi ra nguyên nhân trong code.** Quan sát được HTTP 500 thì báo HTTP 500. Đừng khẳng định nguyên nhân khi chưa đọc source thật.
