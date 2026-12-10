@@ -1,6 +1,6 @@
 # Đồng bộ status với Testlane
 
-Nguồn duy nhất cho việc cập nhật status **task** và **test case** trên Testlane khi chạy một issue. Dùng bởi `qa-issue-run`, `gen-testcase`, agent `qa-execute-testcase`, `qa-prod-verify` (kể cả khi agent được gọi lẻ, không qua `qa-issue-run`).
+Nguồn duy nhất cho việc cập nhật status **task** và **test case** trên Testlane khi chạy một issue. Dùng bởi `qa-issue-run`, `qa-gen-testcase`, agent `qa-execute-testcase`, `qa-prod-verify` (kể cả khi agent được gọi lẻ, không qua `qa-issue-run`).
 
 Mục tiêu: nhìn Testlane là biết issue đang ở đâu, không cần đọc `runs/<KEY>/`.
 
@@ -14,7 +14,7 @@ Mục tiêu: nhìn Testlane là biết issue đang ở đâu, không cần đọ
 
 | Mốc | Status task | Ai đặt |
 |---|---|---|
-| Tạo task (P2) hoặc bắt đầu làm một task đang `todo` | `in-progress` | gen-testcase / qa-issue-run P0 |
+| Tạo task (P2) hoặc bắt đầu làm một task đang `todo` | `in-progress` | qa-gen-testcase / qa-issue-run P0 |
 | Gate 1 đang chờ câu `Q`, nhưng vẫn còn case chạy được | giữ `in-progress` | — |
 | Gate 1 đang chờ, và **mọi** case còn lại đều phụ thuộc câu `Q` | `waiting-for-dev` | qa-issue-run |
 | Bắt đầu execute, hoặc chạy lại sau khi Dev fix / PO trả lời | `in-progress` | qa-execute-testcase |
@@ -22,8 +22,7 @@ Mục tiêu: nhìn Testlane là biết issue đang ở đâu, không cần đọ
 | Hết lượt execute (và review render đã xong): có case `failed` | `waiting-for-dev` | qa-execute-testcase / qa-issue-run |
 | Không có `failed`, nhưng còn case `blocked` / `expected-unconfirmed` / `not-run` chờ PO, Dev hoặc deploy | `waiting-for-dev` | như trên |
 | Mọi case `passed` hoặc `skipped` có lý do, không còn gì chờ | `ready-to-deploy` | như trên |
-| Dev báo đã deploy → `qa-prod-verify` chạy production: spec của task + regression + smoke **pass hết**, không còn render chờ review, **và CCR của task đã submit thành công hoặc đã ghi "không cần CCR" kèm lý do** | `done` | qa-prod-verify |
-| Production pass nhưng CCR chưa submit được (chưa có tool submit, submit lỗi) | giữ `ready-to-deploy` | — |
+| Dev báo đã deploy → `qa-prod-verify` chạy production: spec của task + regression + smoke **pass hết**, không còn render chờ review | `done` | qa-prod-verify |
 | Production verify có spec fail | `waiting-for-dev` | qa-prod-verify |
 | Production verify còn ảnh render chờ review / thiếu fixture | giữ `ready-to-deploy` | — |
 
@@ -49,6 +48,6 @@ Status cuối được tính lại từ status thật của các case trên Test
 
 ## 4. Không làm
 
-- Không sửa notes / title / tags / assignee của task, không đính ảnh, không comment Jira, không tự `report_bug` (scope execute vẫn như cũ — chỉ thêm case, update status case và status task).
-- Chỉ `qa-prod-verify` được đặt `done`, và chỉ khi production verify của task pass hết và CCR của task đã submit hoặc đã ghi "không cần CCR" kèm lý do. Đính CCR vào task (`set_task_ccr_file`) là ghi field CCR của task — được phép; không kéo Proposal trên Context Builder Board.
+- Không sửa notes / title / tags / assignee của task, không đính ảnh, không comment Jira (chỉ `qa-report-bug` sau khi QA đồng ý), agent execute không tự `report_bug` (scope execute vẫn như cũ — chỉ thêm case, update status case và status task). BUG Testlane do `qa-report-bug` tạo khi QA chọn, và đặt `Done` khi QA báo Dev đã fix.
+- Chỉ `qa-prod-verify` được đặt `done`, và chỉ khi production verify của task pass hết. CCR soạn và submit ngay khi task sang `ready-to-deploy` (P6 của `qa-issue-run`), không phải điều kiện của `done`. Đính CCR vào task (`set_task_ccr_file`) là ghi field CCR của task — được phép; không kéo Proposal trên Context Builder Board.
 - Kết quả production ghi vào field `Production` của case (`pass` / `fail` / `not-run` + ngày + spec + evidence hoặc lý do); **không** đổi `status` / `actualResult` staging của case. `not-run` không phải `fail`.

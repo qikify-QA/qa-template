@@ -8,11 +8,12 @@ Bộ quy trình QA chạy bằng Claude Code, dùng được cho mọi product. 
 qa-issue-run <KEY>
   └─ qa-requirement-analysis   phân tích issue, lấy context từ qa-knowledge
        └─ Gate 1               gửi câu hỏi blocking một lần (issue Ready tự qua)
-            └─ gen-testcase    sinh test case bám scope, tạo lên Testlane
-                 └─ create-test-data   dựng data, tạo Postman hoặc script API
+            └─ qa-gen-testcase    sinh nháp bám scope → lint → review analysis + case 1 lần (qa-testcase-review) → tạo lên Testlane (case chờ Q tạo sau Gate 1)
+                 └─ qa-test-data   dựng data, tạo Postman hoặc script API
                       └─ qa-execute-testcase   preflight, chạy case, ghi status về Testlane
-                           └─ Gate 2   báo cáo cuối và ảnh cần người xem
-                                └─ qa-prod-verify   sau deploy: verify production, gửi CCR, Done
+                           └─ Gate 2   báo cáo cuối và ảnh cần người xem; case failed → hỏi QA tạo BUG Testlane; Dev báo fix → BUG Done, chạy lại
+                                └─ qa-create-ccr    task ready-to-deploy: soạn CCR và submit luôn
+                                     └─ qa-prod-verify   viết spec; sau deploy: verify production, Done
 ```
 
 Người chỉ review ở Gate 1 và Gate 2. Gặp lỗi thì ghi lại và chạy tiếp các case không liên quan.
@@ -54,6 +55,9 @@ Người chỉ review ở Gate 1 và Gate 2. Gặp lỗi thì ghi lại và ch�
 | Sinh test case | `tạo test case cho PROJ-123` |
 | Dựng test data | `tạo test data cho task PROJ-123` |
 | Chạy test case | `execute task PROJ-123` |
+| Tạo BUG Testlane cho case failed | tự hỏi sau mỗi lượt execute, hoặc `tạo bug PROJ-123` |
+| Báo bug cho Dev (comment Jira, duyệt trước khi đăng) | `report bug PROJ-123` |
+| Dev đã fix: BUG → Done, chạy lại case | `dev đã fix PROJ-123` |
 | Verify sau deploy | `đã deploy PROJ-123, verify production` |
 | Cập nhật knowledge | `tạo CCR từ PROJ-123` |
 
@@ -69,17 +73,24 @@ Helper riêng của product đặt ở `scripts/qa/product/<product>.mjs`, xem [
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `.claude/skills/` | `qa-issue-run`, `qa-requirement-analysis`, `gen-testcase`, `create-test-data`, `create-ccr` |
-| `.claude/agents/` | `qa-execute-testcase`, `qa-test-data`, `qa-prod-verify` |
+| `.claude/skills/` | `qa-issue-run`, `qa-requirement-analysis`, `qa-gen-testcase`, `qa-create-ccr`, `qa-report-bug` |
+| `.claude/qa-common.md` | Luật chung cho mọi skill/agent (knowledge, state, Testlane, Jira, credential, ghi mốc thời gian) |
+| `.claude/references/` | Phần chỉ đọc khi cần (vd data API cho `qa-test-data`) |
+| `.claude/agents/` | `qa-testcase-review`, `qa-execute-testcase`, `qa-test-data`, `qa-prod-verify` |
 | `.claude/testlane-status-sync.md` | Status task Testlane theo từng mốc |
 | `scripts/qa_runctl.py` | Giữ quyền tài nguyên dùng chung, nhật ký thay đổi tạm |
 | `scripts/issue_timing.py` | Mốc thời gian từng bước |
 | `scripts/qa/` | Sinh context, đồng bộ object, runner case, verify production |
+| `scripts/eval/` | So flow cũ / mới trên cùng ticket: dựng 2 bản, gom token + thời gian, prompt chấm A/B (xem README trong đó) |
 | `tests/api/` | Script API theo task, khi không tạo được collection trên Postman |
 | `tests/e2e/` | Test Playwright của team |
 | `tests/prod/` | Spec và cấu hình verify production |
 
 Không commit: `.env`, `.mcp.json`, `runs/`, `evidence/`, `test-data/`, `.claude/test-data-catalog.md`.
+
+## Tự học
+
+Lỗi phân tích hay test case bị lint, reviewer hoặc QA bắt, và cách gỡ block chưa có trong troubleshooting, được ghi vào sổ bài học (`scripts/qa/lessons.mjs`). Lượt sau đọc lại phần khớp với object đang làm. Bài học của product đi vào qa-knowledge qua CCR khối C; bài học về cách làm lặp từ 2 lần thì Gate 2 đề xuất sửa skill. Bài học đụng business rule chờ người dùng xác nhận.
 
 ## Nguyên tắc
 

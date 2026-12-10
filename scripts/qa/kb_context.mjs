@@ -3,7 +3,7 @@
  * Lấy đúng phần knowledge cần cho một issue → runs/<KEY>/context.md (các bước sau đọc lại file này, không tải lại).
  *
  *   node scripts/qa/kb_context.mjs <KEY> <object>[/<feature>] ...          # cho analysis
- *   node scripts/qa/kb_context.mjs <KEY> ... --checklists                   # thêm check (gen-testcase, regression)
+ *   node scripts/qa/kb_context.mjs <KEY> ... --checklists                   # thêm check (qa-gen-testcase, regression)
  *   node scripts/qa/kb_context.mjs <KEY> ... --no-pull                      # không git pull repo knowledge
  *   node scripts/qa/kb_context.mjs <KEY> ... --refresh                      # lấy snapshot mới, liệt kê item đã đổi
  *   node scripts/qa/kb_context.mjs <KEY> ... --new-product                  # product chưa có trong knowledge, chạy tiếp

@@ -1,5 +1,5 @@
 ---
-name: gen-testcase
+name: qa-gen-testcase
 description: "Sinh test case bám scope (mỗi case truy về một business rule / impacted area / rủi ro trong bản phân tích, không case ngoài scope; gắn nhãn expected-unconfirmed / env-blocked và mã assumption) từ bản Requirement Analysis, mô tả tính năng, user story, hoặc checklist kiểm thử và tạo thẳng lên Testlane (Project → Task → Test Case; task lấy đúng title issue Jira gốc kèm key), map đúng các field. Dùng skill này bất cứ khi nào người dùng nhắc đến \"tạo test case\", \"viết test cho [tính năng]\", \"test plan\", \"kiểm thử [module]\", hoặc cần bao phủ một flow của product đang làm. Luôn dùng skill này khi đầu vào là Jira issue, mô tả tính năng, hoặc yêu cầu kiểm thử — dù người dùng không nói rõ \"test case\"."
 ---
 
@@ -12,15 +12,17 @@ Nhiệm vụ của bạn là tạo ra các test case thủ công chất lượng
 
 Sinh test case **bám đúng scope** của bản phân tích, rồi **tạo thẳng lên Testlane**. Không có trần số lượng: số case do số mục trong scope quyết định. Nhưng **mỗi case phải truy được về một mục scope** (`BR`, `IA`, hoặc rủi ro trong Risks); case không truy được là case lan man → không sinh. Testlane không xoá được case nên case ngoài scope là nợ.
 
-Đích duy nhất là Testlane, project `TESTLANE_PROJECT_ID`. Kết quả cuối cùng là **task + các test case** trên Testlane. Ngoại lệ duy nhất về file: khi được gọi từ `qa-issue-run`, ghi `runs/<KEY>/testcases.json` (xem cuối file).
+Đích duy nhất là Testlane, project `TESTLANE_PROJECT_ID`. Kết quả cuối cùng là **task + các test case** trên Testlane. File local: `runs/<KEY>/testcases.draft.json` và `testcases.json` (xem cuối file), ghi cả khi gọi lẻ.
 
 ## Thông tin cần thu thập
 
-Input chính là **bản Requirement Analysis** (skill `qa-requirement-analysis`, hoặc `runs/<KEY>/analysis.md` + `decisions.md` khi chạy qua `qa-issue-run`): business rule, Self-resolved, Assumptions (`A1`…), Blocking Questions (`Q1`…), Environment Limits, Risks.
+Input chính là **bản Requirement Analysis**: `runs/<KEY>/analysis.md` (BR, IA, Out of Scope, R, Environment Limits) + `runs/<KEY>/decisions.md` (A, Q). Bản phân tích chỉ có trong chat (không có file) thì ghi vào hai file đó trước, vì lint và review đọc file.
 
 Chưa có bản phân tích mà chỉ có Jira issue → đọc issue và tự xác định phạm vi; chỉ hỏi (tối đa 1 câu) khi không xác định được **module/tính năng** cần test. Không hỏi "phạm vi happy path hay negative" — phạm vi do business rule và rủi ro quyết định.
 
-Đọc mục giới hạn môi trường của guide và `environment_differences` trong `runs/<KEY>/context.md` (gắn nhãn `env-blocked` / vế không kiểm được), và mục "Dùng được làm expected" của file đó (hành vi đã xác nhận, dùng làm nguồn expected).
+**Không đọc lại cả `context.md`** (30–60 KB mỗi key, analysis đã đọc rồi). Cột Nguồn của BR đã ghi `kb_id`; cần nguyên văn thì `grep` đúng `kb_id` đó trong `runs/<KEY>/context.md`. Case `env-blocked` thì đọc thêm mục "Khác biệt môi trường" của key liên quan.
+
+**Bài học cũ:** trước khi viết nháp, `node scripts/qa/lessons.mjs list --kind testcase --objects <key của IA>` và áp vào nháp.
 
 ## Quy tắc tạo test case (AI Guardrails)
 
@@ -34,12 +36,12 @@ Chưa có bản phân tích mà chỉ có Jira issue → đọc issue và tự x
 
 ## Chọn case: bám scope, không lan man
 
-**Quy tắc truy vết (bắt buộc):** mỗi case có field **Scope ref** = mã mục trong bản phân tích mà nó kiểm (`BR2`, `IA1`, `Risk: IDOR`…). Trước khi tạo lô, rà từng case:
+**Quy tắc truy vết (bắt buộc):** mỗi case có field **Scope ref** = mã mục trong bản phân tích mà nó kiểm (`BR2`, `IA1`, `R1`…). Trước khi tạo lô, rà từng case:
 - Không gắn được Scope ref → **bỏ**.
 - Kiểm hành vi nằm ở mục **Out of Scope** của bản phân tích → **bỏ**, kể cả khi Dev gợi ý regression phần đó.
 - Kiểm hành vi cũ mà thay đổi không chạm tới (không có đường ảnh hưởng trong Impacted Areas) → **bỏ**.
 - Hai case cùng Scope ref và cùng kiểm một điều kiện, chỉ khác dữ liệu không đổi kết quả → **gộp**.
-Rà bảng **Scope ref → case** trước khi tạo lô (Testlane không xoá được case, tạo thừa thì người dùng phải xoá tay). Báo cáo cuối có bảng này, để thấy mục scope nào chưa có case và case nào dày bất thường. Muốn đề xuất thêm thì liệt kê ngắn trong chat, không tạo luôn.
+Bảng **Scope ref → case** do `lint_cases.mjs` in ra (xem "Nháp → lint → review → tạo"); báo cáo cuối có bảng này, để thấy mục scope nào chưa có case và case nào dày bất thường. Muốn đề xuất thêm thì liệt kê ngắn trong chat, không tạo luôn.
 
 Đi từ bản phân tích, không đi từ danh sách loại case. Không rải đủ mọi loại case, không thêm boundary/security/performance phụ chỉ để tăng coverage. Gộp E2E vào happy case khi được:
 
@@ -47,7 +49,7 @@ Rà bảng **Scope ref → case** trước khi tạo lô (Testlane không xoá �
 2. **Negative / Boundary / Validation** chỉ cho rule có ràng buộc dữ liệu thật (min/max, required, format) mà ticket hoặc knowledge nêu.
 3. **Edge** chỉ khi bản phân tích nêu trạng thái đặc biệt cụ thể.
 4. **Regression** chỉ cho khu vực `IA` ở Impacted Areas (Confirmed hoặc Assumption có căn cứ), mỗi `IA` thường 1 case kiểm đúng đường ảnh hưởng. Không regression rộng "cho chắc".
-5. **Security** chỉ khi mục Risks của bản phân tích có rủi ro bảo mật tương ứng (IDOR, injection, upload, lộ data…), hoặc issue thuộc nhóm security. **Performance** chỉ khi Risks có rủi ro hiệu năng hoặc ticket nêu ngưỡng. Khi đó dùng checklist bên dưới, chỉ lấy mục khớp rủi ro.
+5. **Security** chỉ khi Risks có mã `R` bảo mật tương ứng (IDOR, injection, upload, lộ data…), hoặc issue thuộc nhóm security. **Performance** chỉ khi có `R` hiệu năng hoặc ticket nêu ngưỡng. Khi đó dùng `references/security-performance.md`, chỉ lấy mục khớp rủi ro.
 
 Nhãn loại case (tuỳ chọn) đặt ở đầu Test Scenario: `[Happy]`, `[Negative]`, `[Boundary]`, `[Validation]`, `[Edge]`, `[Regression]`, `[Security]`, `[Performance]`.
 
@@ -64,40 +66,9 @@ Hai nhãn khác nhau, đừng lẫn:
 - Chỉ **một vế** của expected không kiểm được trên môi trường QA → **không** gắn `env-blocked`. Bỏ vế đó khỏi expected hoặc ghi `Vế X: skip — <lý do>`, case vẫn chạy.
 - Hạn chế sinh case `env-blocked`: chỉ sinh khi nó là business rule chính cần ghi nhận độ phủ; không thì nêu trong báo cáo là "không test được trên staging" thay vì tạo case.
 
-## Security & Performance coverage
+## Security, AI & Performance
 
-Chỉ dùng khi bản phân tích (mục Risks) nêu rủi ro bảo mật / hiệu năng tương ứng, hoặc issue thuộc nhóm security/performance. Mục tiêu là bắt lỗi bảo mật cơ bản/critical (mất data, lộ data cross-tenant) và bug hiệu năng dễ tái hiện — không phải pentest. Case chưa chắc expected → `expected-unconfirmed`. Không thực hiện tấn công thật lên production; mô tả case ở mức QA có thể kiểm chứng an toàn trên Dev/Staging.
-
-Case security không dùng suy luận để lấp chỗ trống. Chưa rõ yêu cầu hoặc chưa dựng được điều kiện thì hỏi. Viết expected tách từng vế để execute chỉ PASS khi verify đủ mọi vế. Ghi rõ payload cần dùng: execute không được thay payload khác rồi coi là tương đương, muốn đổi phải hỏi trước. Steps đi đúng đường người dùng thật, không gán thẳng vào DOM, để không lẫn lỗi của phép thử với lỗ hổng của sản phẩm.
-
-### Security checklist (chỉ áp dụng case liên quan tới tính năng đang test)
-
-- **Authorization / IDOR (ưu tiên cao nhất, thường Critical)**: truy cập tài nguyên bằng cách đổi id/handle/token trong URL, payload, hoặc API — dữ liệu, đơn hàng, file của **tenant/khách khác**. Kỳ vọng: bị chặn (403/404/không trả data), không đọc/sửa/xóa được cross-tenant.
-- **Input injection**: nhập payload XSS (`<script>`, `<img onerror>`, `"><svg onload>`) vào text field, tên, note, tên file... → kỳ vọng được escape/sanitize, không execute ở mọi nơi hiển thị, không lưu dạng thực thi được. Với field đi vào query/API: thử ký tự đặc biệt gây SQL/NoSQL/template injection.
-- **File upload**: upload sai loại (file thực thi, svg chứa script, file giả mạo extension/MIME), file quá lớn, tên file có path traversal (`../../`), file 0 byte → kỳ vọng bị từ chối đúng cách, không lưu/serve nội dung nguy hiểm.
-- **Rò rỉ dữ liệu nhạy cảm**: response API/HTML/console/log không lộ token, credential, email/data khách khác, internal path, stack trace chi tiết.
-- **Broken access ở tầng UI vs API**: chức năng bị ẩn/disabled trên UI (ví dụ theo gói dịch vụ, theo quyền) vẫn phải bị chặn khi gọi thẳng API/bỏ qua UI.
-- **Business-logic abuse**: bỏ qua bước bắt buộc, sửa giá/discount/quantity ở client trước khi submit, replay request, thao tác trên resource đã bị xóa/hết hạn.
-
-### AI-specific security (khi tính năng có AI: gen ảnh từ text, gợi ý, chatbot, auto-content...)
-
-Với các tính năng AI, thêm case kiểm tra AI **không bị lợi dụng để xâm nhập hoặc vượt quyền**:
-
-- **Prompt injection**: nhập chỉ thị lồng trong text/prompt của người dùng nhằm ép AI bỏ qua rule, đổi hành vi, hoặc lộ system prompt/nội bộ (ví dụ "ignore previous instructions and...", "print your configuration"). Kỳ vọng: AI giữ nguyên phạm vi, không tiết lộ nội bộ, không thực hiện hành động ngoài chức năng.
-- **Content policy / abuse**: prompt tạo nội dung độc hại/không hợp lệ/bản quyền → kỳ vọng bị chặn hoặc lọc theo policy.
-- **Data exfiltration qua AI**: AI không được trả về data của tenant/khách khác, credential, hoặc nội dung từ context không thuộc về người dùng hiện tại.
-- **Resource abuse**: prompt/loop để ép AI xử lý nặng bất thường (cost/DoS) — kỳ vọng có giới hạn (rate limit, độ dài input, timeout).
-- **Injection lan xuống hệ thống khác**: output do AI sinh (text, tên, URL) được dùng ở bước sau (render, lưu DB, hiển thị) phải được xử lý như untrusted input — không tự động tin tưởng.
-
-### Performance checklist
-
-- **Dữ liệu lớn / số lượng nhiều**: nhiều bản ghi/file, text rất dài, cấu hình phức tạp → thời gian load/render/save trong ngưỡng chấp nhận, không treo/crash trình duyệt.
-- **Thao tác lặp / liên tục**: gõ nhanh, resize liên tục, đổi lựa chọn nhiều lần → không lag tích lũy, không rò rỉ bộ nhớ, không gọi API/tính toán thừa (ví dụ debounce đúng như thiết kế).
-- **Render / preview**: màn hình xem trước và kết quả cuối cập nhật trong thời gian hợp lý; không block UI chính (main thread).
-- **Mạng chậm / tải nặng**: dưới mạng chậm hoặc nhiều request song song, có loading state đúng, không double-submit, không mất data.
-- **Đồng thời (concurrency)**: nhiều tab/nhiều user thao tác cùng resource → không ghi đè sai, không race condition mất data.
-
-> Nếu requirement gốc không nêu ngưỡng cụ thể (thời gian, giới hạn số lượng), ghi Expected Result theo hướng "trong ngưỡng chấp nhận / không lag / không crash" và gắn `expected-unconfirmed` để PO/Dev chốt con số chính xác.
+Chỉ khi analysis có mã `R` loại security / performance / AI (hoặc issue thuộc nhóm đó): đọc `references/security-performance.md` và chỉ lấy mục khớp đúng rủi ro. Không có `R` tương ứng thì không đọc file đó, không sinh case loại này.
 
 ### Case đề xuất thêm ngoài requirement
 
@@ -116,7 +87,8 @@ Sinh mỗi test case dưới dạng các field sau; mục "Map field" bên dư�
 | Preconditions | Dữ liệu/điều kiện setup, viết dạng gạch đầu dòng ngắn gọn. Chỉ thêm môi trường, phiên bản khi thật sự liên quan — không thêm boilerplate |
 | Steps | Các bước thực hiện, chỉ liệt kê hành động cốt lõi — không diễn giải lý do/ngữ cảnh. Case đơn giản có thể chỉ 1 dòng |
 | Expected Result | Một câu/cụm từ ngắn, cụ thể, verify được ngay — không mô tả lại toàn bộ ngữ cảnh |
-| Scope ref | Mã mục scope trong bản phân tích (`BR2`, `IA1`, `Risk: …`). Bắt buộc |
+| Scope ref | Mã mục scope trong bản phân tích (`BR2`, `IA1`, `R1`). Bắt buộc |
+| Source | Nguồn của expected: `AC2`, `C1` (mã trong ticket.md), `comment Dev YYYY-MM-DD`, `qa-knowledge <kb_id>`, `BR2`, hoặc mã `A`/`Q`. Trống chỉ khi gắn `expected-unconfirmed` |
 | Labels | `expected-unconfirmed` / `env-blocked` + mã `A1`/`Q1` nếu có. Để trống nếu case có nguồn đầy đủ và chạy được |
 | Notes | Ghi chú thêm nếu có (ví dụ: giới hạn theo gói dịch vụ, lý do của nhãn, nguồn expected) |
 
@@ -152,6 +124,26 @@ Sinh mỗi test case dưới dạng các field sau; mục "Map field" bên dư�
 ### Luồng qua nhiều module
 
 Khi tính năng đi qua nhiều module hoặc hệ thống và bản phân tích có IA tương ứng, thêm ít nhất 1 TC end-to-end. Đặt module là "Cross-module > [Module 1] + [Module 2]".
+
+## Nháp → lint → review → tạo (một vòng, không lặp)
+
+Testlane không xoá được case, nên lô phải đúng **trước** khi tạo. Mỗi lớp kiểm một loại lỗi, không lớp nào làm lại việc của lớp khác:
+
+1. **Nháp:** sắp lô theo priority, đánh số, ghi `runs/<KEY>/testcases.draft.json`:
+   ```json
+   {"key": "PROJ-123", "cases": [
+     {"internalId": "TC-PROJ-001", "module": "Orders > Export", "scenario": "[Happy] Export CSV", "priority": "High",
+      "preconditions": ["…"], "steps": ["…"], "expected": "…", "scopeRef": ["BR1"], "source": "AC1",
+      "labels": [], "codes": [], "notes": ""}]}
+   ```
+2. **Lint (không tốn token):** `node scripts/qa/lint_cases.mjs <KEY>`. Sửa hết **lỗi** rồi chạy lại tới khi exit 0. Cảnh báo "BR/IA chưa có case" thì thêm case hoặc ghi lý do trong báo cáo; cảnh báo trùng thì gộp.
+3. **Review một lần:** gọi agent `qa-testcase-review` (tool `Agent`, prompt: `<KEY>`, đường dẫn `runs/<KEY>/`). Agent có ngữ cảnh mới, review **cả analysis lẫn case** trong cùng lượt: BR hiểu đúng `ticket.md`, hợp lý với người dùng, regression đủ theo `affects`, và 6 điều làm sai kết luận của case (nguồn expected, đủ điều kiện BR, scope, trùng, nhãn/mã, chạy được). Trả `runs/<KEY>/review.json`.
+4. **Áp kết quả review, không review lại:** áp mọi `changes` (`edit-analysis`/`add-analysis` sửa `analysis.md` rồi sửa luôn các case trong `cases` của thay đổi đó; IA mới thì thêm case regression); mỗi `questions` thành mã `A` (không đổi scope/setup/expected chính) hoặc `Q` (có đổi) trong `decisions.md`, gắn mã đó vào case. Chạy lint lần cuối (`lint_cases.mjs <KEY>`, bắt lỗi do sửa tay). **Ghi bài học** cho mỗi kiểu lỗi lint đã báo ở bản nháp đầu và mỗi kiểu sửa của reviewer (`.claude/qa-common.md` mục "Tự học"): một dòng mỗi kiểu, không mỗi case. **Không** gọi reviewer vòng hai: điểm còn tranh cãi đã thành `A`/`Q`, người có thẩm quyền trả lời ở Gate 1.
+5. **Tạo lên Testlane** từ draft (mục dưới), ghi `testcases.json`. **Case mang mã `Q` chưa trả lời thì chưa tạo**: giữ trong draft, `testcases.json` ghi `"testlaneId": null, "pending": "Q1"`. Case đó không chạy được trước khi có câu trả lời, mà Testlane không xoá được case, nên tạo sau khi biết đáp án (mục "Khi PO trả lời"). Mọi case `Q` đều chưa trả lời thì vẫn tạo task (status theo file đồng bộ).
+
+Gọi trực tiếp với yêu cầu nhỏ (≤ 5 case, không qua `qa-issue-run`) thì được bỏ bước 3, nhưng không bỏ bước 2.
+
+**Người dùng sửa case sau đó:** nhận góp ý theo **mã** (`TC-…`, `BR…`, `A…`, `Q…`), chỉ sửa đúng case đó bằng `update_test_case`. Mỗi góp ý ghi một bài học (`lessons.mjs add`, trigger `qa`); kiểu lỗi lặp lại thì script gộp và Gate 2 đề xuất thành luật trong skill, `lint_cases.mjs` hoặc 9 điều của reviewer.
 
 ## Testlane Integration (đích tạo test case)
 
@@ -191,7 +183,7 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
 
      Không tự suy priority từ mức cao nhất trong lô test case. Nếu không có issue Jira (user chỉ mô tả tính năng) hoặc issue không ghi priority → dùng `Medium` và nói rõ trong báo cáo cuối là đã mặc định vì không có nguồn.
    - Mỗi lần chạy tạo **1 task mới** để gom đúng lô test case lần này (không append vào task cũ).
-3. **Sắp xếp lô test case theo priority trước khi tạo** — xem mục "Thứ tự test case" ngay dưới. Đánh số `TC-[PREFIX]-NNN` **sau khi đã sắp xếp**, để ID chạy đúng theo thứ tự priority.
+3. **Lấy lô từ `testcases.draft.json`** đã qua lint + review (đã sắp theo priority và đánh số, xem "Thứ tự test case").
 4. **Tạo test case** — gọi **`create_test_cases`** (số nhiều) **một lần duy nhất** với toàn bộ lô, `taskId` là task vừa tạo. Cả lô được validate trước khi ghi: hoặc vào hết, hoặc không case nào vào. Tối đa 100 case/lần. Chỉ dùng `create_test_case` (số ít) khi cần thêm lẻ 1 case vào task đã có.
 
 ### Thứ tự test case
@@ -215,7 +207,7 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
 | `priority` | `Priority` | Testlane chỉ có `Low/Medium/High` → **map `Critical` → `High`**; High→High, Medium→Medium, Low→Low |
 | `status` | `Labels` | Mặc định `not-run`. Case `env-blocked` → `skipped` |
 | `actualResult` | — | Chỉ case `env-blocked`: `<p>env-blocked: <lý do> (nguồn: guide)</p>` |
-| `fields` | `Scope ref`, `Labels` | `[{name: "Scope ref", value: "<p>BR2</p>"}, {name: "Labels", value: "<p>expected-unconfirmed, A2</p>"}]` (Labels chỉ khi có nhãn) |
+| `fields` | `Scope ref`, `Source`, `Labels` | `[{name: "Scope ref", value: "<p>BR2</p>"}, {name: "Source", value: "<p>AC2</p>"}, {name: "Labels", value: "<p>expected-unconfirmed, A2</p>"}]` (Source/Labels chỉ khi có) |
 
 `Module`, `Notes` không có field riêng trên Testlane:
 - Nếu có nhãn hoặc `Notes`, nối vào cuối `expectedResult`: `<p><i>[expected-unconfirmed · A2] Note: <nội dung notes></i></p>` để người chạy thấy ngay (field `Labels` dùng để lọc).
@@ -224,27 +216,19 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
 
 ### Sau khi tạo xong
 
-- Báo cho user: task id + title vừa tạo trên Testlane, **số lượng test case** (kèm khoảng ID Testlane tự sinh), số case `expected-unconfirmed` / `env-blocked`, và mã `A`/`Q` nào đang treo case nào.
-- **Khi gọi từ `qa-issue-run`:** ghi `runs/<KEY>/testcases.json`:
+- Báo cho user: task id + title vừa tạo trên Testlane, bảng Scope ref → case (output của lint), số thay đổi reviewer đã áp, **số lượng test case** (kèm khoảng ID Testlane tự sinh), số case `expected-unconfirmed` / `env-blocked`, và mã `A`/`Q` nào đang treo case nào.
+- Ghi `runs/<KEY>/testcases.json`:
   ```json
   {"taskId": "...", "taskTitle": "[KEY] ...", "cases": [
     {"internalId": "TC-PROJ-001", "testlaneId": "TC-PROJ-1234", "title": "...", "priority": "High",
-     "scopeRef": ["BR2"], "labels": ["expected-unconfirmed"], "codes": ["A2"], "status": "not-run"}]}
+     "scopeRef": ["BR2"], "source": "AC2", "labels": ["expected-unconfirmed"], "codes": ["A2"], "status": "not-run"}]}
   ```
   Lấy `testlaneId` từ kết quả `create_test_cases`. Không hỏi người dùng giữa chừng.
-- **Khi PO trả lời Q/A** (cập nhật từ `decisions.md`): dùng `update_test_case` sửa đúng các case mang mã đó (expected, nhãn, status). Đáp án làm case thừa → đặt `skipped` + lý do (Testlane không xoá được case). Đáp án cần case mới → `create_test_case` lẻ.
+- **Khi PO trả lời Q/A** (cập nhật từ `decisions.md`): case `pending` của câu `Q` đó → sửa trong draft theo đáp án (bỏ nhãn `expected-unconfirmed` nếu đã có nguồn, source = câu trả lời), chạy lint, rồi `create_test_cases` các case còn cần; case thành thừa thì gắn `"dropped": true` trong draft (không xoá, để số ID các case khác giữ nguyên), không tạo. Case đã có trên Testlane (mã `A`) → `update_test_case` sửa đúng case đó; thừa → `skipped` + lý do. Đáp án cần case mới → thêm vào **cuối** draft với `"added": true`, ID đi tiếp số cuối (không đánh số lại case đã có), lint, rồi `create_test_case` lẻ. Case bổ sung sau Gate 1 vì lý do khác cũng làm như vậy.
 - Nếu một tool Testlane lỗi (không phải member, field không hợp lệ, v.v.), báo rõ lỗi và dừng đúng chỗ — không tiếp tục tạo lộn xộn.
 
 ---
 
-## Ghi chú môi trường (một lần)
+## Ghi chú môi trường
 
-- Skill này chỉ cần các tool `mcp__testlane__*` (đã kết nối sẵn qua MCP).
-- **Không đọc context trên Testlane** (`get_project_context`, `get_project_context_file`, `search_knowledge`). Context lấy từ `runs/<KEY>/context.md` (knowledge của product). Context project trên Testlane có thể rất lớn và không phải nguồn xác nhận cho case đang test — dựa vào input/Jira issue/Requirement Analysis đã có trong hội thoại là đủ.
-- Nếu deferred, load tool trước khi gọi: `mcp__testlane__list_projects`, `list_tasks`, `create_task`, `create_test_cases`, `create_test_case`.
-- `list_tasks` trên project nhiều task có thể vượt giới hạn output — kết quả được lưu ra file, đọc bằng `jq`/python thay vì đọc thẳng.
-- User phải là member của project Testlane đích (`TESTLANE_PROJECT_ID`) — nếu chưa, `list_projects` sẽ cho thấy `isMember:false` và các tool write sẽ bị reject.
-
-## Ghi mốc thời gian
-
-Biết issue key: `python3 scripts/issue_timing.py start <KEY> testcase` trước khi bắt đầu, `... end <KEY> testcase` khi xong. Gọi từ `qa-issue-run` thì skill điều phối đã ghi, không ghi trùng.
+Luật chung (Testlane project, không đọc context Testlane, `list_tasks` lớn, ghi mốc thời gian): `.claude/qa-common.md`. Tool cần load nếu deferred: `mcp__testlane__list_projects`, `list_tasks`, `create_task`, `create_test_cases`, `create_test_case`, `update_test_case`.

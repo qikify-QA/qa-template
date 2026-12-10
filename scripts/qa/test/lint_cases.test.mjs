@@ -1,0 +1,173 @@
+// Kiểm lint_cases.mjs trên runs/<KEY>/ giả.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lint_cases.mjs');
+const runs = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-cases-'));
+
+const ANALYSIS = `## Requirement Analysis — PROJ-1
+### 2. Business Rules
+| Mã | Rule | Ràng buộc | Nguồn |
+|---|---|---|---|
+| BR1 | Lưu tên | max 50 | AC #1 |
+| BR2 | Báo lỗi khi trống | required | AC #2 |
+### 3. Impacted Areas
+| Mã | key | Đường ảnh hưởng | Trạng thái |
+|---|---|---|---|
+| IA1 | profile/edit-name | dùng chung form | Confirmed |
+### 5. Risks
+| Mã | Rủi ro | Loại |
+|---|---|---|
+| R1 | XSS ở tên | security |
+`;
+const DECISIONS = `### Assumptions
+| Mã | Giả định | Căn cứ | Phụ thuộc | Trả lời |
+|---|---|---|---|---|
+| A1 | Tên được trim | … | BR1 | |
+### Blocking Questions
+Không có.
+`;
+const tc = (n, extra = {}) => ({ internalId: `TC-PROJ-${String(n).padStart(3, '0')}`, scenario: '[Happy] Save name', priority: 'High', steps: ['Nhập tên', 'Lưu'], expected: `Tên ${n} được lưu`, scopeRef: ['BR1'], source: 'AC #1', ...extra });
+const setup = (key, cases) => {
+  const d = path.join(runs, key);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'analysis.md'), ANALYSIS);
+  fs.writeFileSync(path.join(d, 'decisions.md'), DECISIONS);
+  fs.writeFileSync(path.join(d, 'testcases.draft.json'), JSON.stringify({ cases }));
+};
+const lint = key => {
+  const r = spawnSync('node', [SCRIPT, key, '--json'], { encoding: 'utf8', env: { ...process.env, QA_RUNS_DIR: runs } });
+  return { code: r.status, ...JSON.parse(r.stdout) };
+};
+
+test('lô hợp lệ: không lỗi, có bảng coverage', () => {
+  setup('PROJ-1', [
+    tc(1),
+    tc(2, { scenario: '[Validation] Empty name', expected: 'Lỗi "Required"', scopeRef: ['BR2'], source: 'AC #2' }),
+    tc(3, { scenario: '[Regression] Edit form', priority: 'Medium', scopeRef: ['IA1'], source: 'qa-knowledge KB-3' }),
+    tc(4, { scenario: '[Security] XSS in name', priority: 'Low', scopeRef: ['R1'], source: '', labels: ['expected-unconfirmed'] }),
+  ]);
+  const r = lint('PROJ-1');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.coverage.find(c => c.code === 'BR2').cases, ['TC-PROJ-002']);
+});
+
+test('bắt Scope ref lạ, mã A/Q không có, nguồn thiếu, nhãn lạ', () => {
+  setup('PROJ-2', [
+    tc(1, { internalId: 'TC-PROJ-001', scopeRef: ['BR9'] }),
+    tc(2, { source: '', labels: [] }),
+    tc(3, { source: 'A2', codes: ['A2'], labels: ['expected-unconfirmed'] }),
+    tc(4, { labels: ['maybe'] }),
+  ].map((c, i) => ({ ...c, internalId: `TC-PROJ-${String(i + 1).padStart(3, '0')}` })));
+  const r = lint('PROJ-2');
+  assert.equal(r.code, 1);
+  const all = r.errors.join('\n');
+  assert.match(all, /BR9 không có trong analysis/);
+  assert.match(all, /không có nguồn/);
+  assert.match(all, /A2 không có trong decisions/);
+  assert.match(all, /nhãn "maybe"/);
+});
+
+test('bắt sai thứ tự priority, sai số ID, env-blocked không ở cuối', () => {
+  setup('PROJ-3', [
+    tc(1, { priority: 'Medium' }),
+    tc(2, { priority: 'High', expected: 'khác' }),
+    tc(5, { labels: ['env-blocked'], expected: 'x' }),
+    tc(4, { priority: 'Low', expected: 'y' }),
+  ]);
+  const all = lint('PROJ-3').errors.join('\n');
+  assert.match(all, /sai thứ tự/);
+  assert.match(all, /ID phải là TC-PROJ-003/);
+  assert.match(all, /env-blocked phải xếp cuối/);
+});
+
+test('cảnh báo case trùng và BR/IA chưa có case, source dựa vào A mà thiếu codes', () => {
+  setup('PROJ-4', [tc(1, { expected: 'Lưu OK' }), tc(2, { expected: 'lưu ok', source: 'AC #1, A1' })]);
+  const r = lint('PROJ-4');
+  assert.match(r.warnings.join('\n'), /TC-PROJ-002: trùng với TC-PROJ-001/);
+  assert.match(r.warnings.join('\n'), /BR2: chưa có case/);
+  assert.match(r.warnings.join('\n'), /IA1: chưa có case/);
+  assert.match(r.errors.join('\n'), /source dựa vào A1 nhưng codes không có A1/);
+});
+
+const TICKET = `## Ticket — PROJ-1
+### Acceptance criteria
+| Mã | Nguyên văn |
+|---|---|
+| AC1 | Tên tối đa 50 ký tự |
+| AC2 | Tên trống thì báo lỗi |
+### Quyết định trong comment
+| Mã | Ai, ngày | Nguyên văn |
+|---|---|---|
+| C1 | PO 2026-12-01 | Không đổi trang mobile |
+`;
+const lintAnalysis = (key, ticket, analysis = ANALYSIS) => {
+  const d = path.join(runs, key);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'analysis.md'), analysis);
+  fs.writeFileSync(path.join(d, 'decisions.md'), DECISIONS);
+  if (ticket) fs.writeFileSync(path.join(d, 'ticket.md'), ticket);
+  const r = spawnSync('node', [SCRIPT, key, '--analysis', '--json'], { encoding: 'utf8', env: { ...process.env, QA_RUNS_DIR: runs } });
+  return { code: r.status, ...JSON.parse(r.stdout) };
+};
+
+test('--analysis: mọi AC/C có chỗ trong analysis thì qua', () => {
+  const r = lintAnalysis('PROJ-10', TICKET, ANALYSIS + '### 4. Out of Scope\n- Trang mobile — C1\n');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+});
+
+test('--analysis: bắt AC/C bị bỏ sót và BR trỏ tới AC không có', () => {
+  const r = lintAnalysis('PROJ-11', TICKET, ANALYSIS.replace('| AC #2 |', '| AC7 |'));
+  assert.equal(r.code, 1);
+  const all = r.errors.join('\n');
+  assert.match(all, /AC2: chưa có BR/);
+  assert.match(all, /C1: chưa có BR/);
+  assert.match(all, /BR2: trỏ tới AC7/);
+});
+
+test('--analysis: thiếu ticket.md là lỗi, lint case thường chỉ cảnh báo', () => {
+  assert.equal(lintAnalysis('PROJ-12', null).code, 1);
+  setup('PROJ-13', [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { priority: 'Medium', scopeRef: ['IA1'] })]);
+  const r = lint('PROJ-13');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+  assert.ok(r.warnings.some(w => w.startsWith('ticket.md')));
+});
+
+test('--analysis: AC chỉ nhắc ở Tóm tắt hay Risks thì chưa tính là phủ', () => {
+  const analysis = '### 1. Tóm tắt\nTicket có AC2, C1.\n' + ANALYSIS.replace('| AC #2 |', '| — |').replace('| security |', '| security, liên quan AC2 C1 |');
+  const r = lintAnalysis('PROJ-14', TICKET, analysis);
+  const all = r.errors.join('\n');
+  assert.match(all, /AC2: chưa có BR/);
+  assert.match(all, /C1: chưa có BR/);
+});
+
+test('case thêm sau (added) đi tiếp số cuối, không xét thứ tự priority', () => {
+  const base = [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { priority: 'Medium', scopeRef: ['IA1'] })];
+  setup('PROJ-15', [...base, tc(4, { added: true, expected: 'Tên 4 mới' })]);
+  let r = lint('PROJ-15');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+  setup('PROJ-16', [...base, tc(7, { added: true, expected: 'x' })]);
+  assert.match(lint('PROJ-16').errors.join('\n'), /ID phải là TC-PROJ-004 \(case thêm sau/);
+  setup('PROJ-17', [base[0], tc(2, { added: true, expected: 'x' }), tc(3, { priority: 'Medium', scopeRef: ['IA1'] })]);
+  assert.match(lint('PROJ-17').errors.join('\n'), /lô đầu phải đứng trước/);
+});
+
+test('output thường: mỗi lỗi một dòng', () => {
+  setup('PROJ-18', [tc(2), tc(5)]);
+  const r = spawnSync('node', [SCRIPT, 'PROJ-18'], { encoding: 'utf8', env: { ...process.env, QA_RUNS_DIR: runs } });
+  const lines = r.stdout.split('\n');
+  assert.ok(lines.includes('## Lỗi (sửa hết trước khi review)'));
+  assert.ok(lines.filter(l => l.startsWith('- TC-PROJ-')).length >= 2);
+});
+
+test('case dropped giữ số ID, không bị lint nội dung', () => {
+  setup('PROJ-19', [tc(1), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { priority: 'Low', scopeRef: ['BR9'], dropped: true }), tc(4, { priority: 'Medium', scopeRef: ['IA1'] })]);
+  const r = lint('PROJ-19');
+  assert.equal(r.code, 0, r.errors.join('\n'));
+});
