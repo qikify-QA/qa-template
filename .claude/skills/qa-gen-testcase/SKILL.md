@@ -32,7 +32,7 @@ Chưa có bản phân tích mà chỉ có Jira issue → đọc issue và tự x
 - Không tự giả định hành vi mặc định của nền tảng, framework, trình duyệt, API, hoặc database trừ khi được nêu rõ trong input.
 - Không dùng dữ liệu nhạy cảm (token, mật khẩu, dữ liệu khách hàng thật, private key, production credentials).
 - Ưu tiên chất lượng và độ bao phủ hơn số lượng — tránh case trùng lặp hoặc giá trị thấp.
-- **Test Case ID nội bộ** dùng để đánh số/đối chiếu: `TC-[PREFIX]-[3 chữ số]`, `PREFIX` là phần project của issue key (`PROJ-123` → `TC-PROJ-001`), **luôn bắt đầu từ 001** và tăng dần trong mỗi lần sinh. Không có issue Jira thì dùng key của project Testlane. Đánh số **sau khi đã sắp xếp lô theo priority** — xem mục "Thứ tự test case". ID này đặt ở đầu `title` của test case Testlane cho dễ trace. (Testlane cũng tự sinh id riêng theo project key — đó là chuyện của Testlane, không cần khớp với ID nội bộ.)
+- **Mã nháp** `D01`, `D02`… (liền mạch, đánh số **sau khi đã sắp xếp lô theo priority**, xem "Thứ tự test case"): chỉ dùng trong `testcases.draft.json`, lint và review. Sau khi tạo, mọi chỗ người đọc dùng **mã Testlane** (`.claude/qa-common.md` mục "Format output"). Title trên Testlane không mang mã nháp.
 
 ## Chọn case: bám scope, không lan man
 
@@ -51,7 +51,7 @@ Bảng **Scope ref → case** do `lint_cases.mjs` in ra (xem "Nháp → lint →
 4. **Regression** chỉ cho khu vực `IA` ở Impacted Areas (Confirmed hoặc Assumption có căn cứ), mỗi `IA` thường 1 case kiểm đúng đường ảnh hưởng. Không regression rộng "cho chắc".
 5. **Security** chỉ khi Risks có mã `R` bảo mật tương ứng (IDOR, injection, upload, lộ data…), hoặc issue thuộc nhóm security. **Performance** chỉ khi có `R` hiệu năng hoặc ticket nêu ngưỡng. Khi đó dùng `references/security-performance.md`, chỉ lấy mục khớp rủi ro.
 
-Nhãn loại case (tuỳ chọn) đặt ở đầu Test Scenario: `[Happy]`, `[Negative]`, `[Boundary]`, `[Validation]`, `[Edge]`, `[Regression]`, `[Security]`, `[Performance]`.
+Nhãn loại case (**bắt buộc**, lint kiểm) đặt ở đầu Test Scenario: `[Happy]`, `[Negative]`, `[Boundary]`, `[Validation]`, `[Edge]`, `[Regression]`, `[E2E]`, `[Security]`, `[Performance]`.
 
 ## Nhãn trạng thái case
 
@@ -80,8 +80,7 @@ Sinh mỗi test case dưới dạng các field sau; mục "Map field" bên dư�
 
 | Field | Mô tả |
 |-----|-------|
-| Test Case ID | ID nội bộ: `TC-[PREFIX]-[số thứ tự 3 chữ số]`, bắt đầu từ `001`. Đặt ở đầu `title` Testlane. Ví dụ: `TC-PROJ-001` |
-| Module | Tên module + chức năng. Ví dụ: "Orders > Export" |
+| Mã nháp | `D01`, `D02`… (`internalId`), không lên Testlane |
 | Test Scenario | Cụm từ/tên case NGẮN bằng tiếng Anh, nêu đúng cái đang test — không viết lại thành câu mô tả đầy đủ. Có thể gắn nhãn loại case ở đầu. Ví dụ: "[Priority] Match 1 > Match 2", "[Edge] No match found" — không viết dài kiểu "[Edge] Verify that when multiple rules match, the first one is selected" |
 | Priority | Critical / High / Medium / Low |
 | Preconditions | Dữ liệu/điều kiện setup, viết dạng gạch đầu dòng ngắn gọn. Chỉ thêm môi trường, phiên bản khi thật sự liên quan — không thêm boilerplate |
@@ -98,7 +97,7 @@ Sinh mỗi test case dưới dạng các field sau; mục "Map field" bên dư�
 
 Đây là style chuẩn của team — áp dụng cho mọi test case sinh ra. **Ngôn ngữ: viết bằng tiếng Anh** (không viết tiếng Việt) — chỉ độ dài/văn phong là thứ cần rút gọn, không phải ngôn ngữ:
 
-- **Không lặp lại ngữ cảnh đã có ở field khác.** Module đã nói tính năng rồi thì Test Scenario không cần nhắc lại; Steps đã nói hành động rồi thì Expected Result không cần diễn giải lại hành động, chỉ nói kết quả.
+- **Không lặp lại ngữ cảnh đã có ở field khác.** Task đã nói tính năng rồi thì Test Scenario không cần nhắc lại; Steps đã nói hành động rồi thì Expected Result không cần diễn giải lại hành động, chỉ nói kết quả.
 - **Ưu tiên cụm từ hơn câu đầy đủ.** "Match 1: Display name + Size" tốt hơn "Verify that print area matches by display name and size". Bỏ chủ ngữ/động từ thừa ("Verify that...", "Confirm that...") khi ý đã rõ từ ngữ cảnh.
 - **Preconditions dạng dữ liệu** khi case phụ thuộc vào data setup cụ thể (số liệu, tên field, cấu hình) — liệt kê thẳng data đó thay vì mô tả bằng câu.
 - **So sánh trước/sau:**
@@ -111,7 +110,6 @@ Sinh mỗi test case dưới dạng các field sau; mục "Map field" bên dư�
 
 ### Chất lượng từng test case
 
-- **Test Case ID**: nhất quán, không trùng trong cùng lô.
 - **Steps**: đủ để người khác tự thực hiện không cần hỏi thêm, nhưng chỉ nêu hành động — không giải thích lý do/bối cảnh.
 - **Expected Result**: cụ thể và có thể verify được, viết ngắn — tránh chung chung kiểu "hiển thị đúng"; cũng tránh một câu dài mô tả lại toàn bộ tình huống. Ví dụ tốt: "Submit disabled, tooltip 'Please upload at least 2 files'".
 - **Preconditions**: ghi rõ môi trường, phiên bản nếu liên quan — chỉ khi case thật sự cần.
@@ -123,7 +121,7 @@ Sinh mỗi test case dưới dạng các field sau; mục "Map field" bên dư�
 
 ### Luồng qua nhiều module
 
-Khi tính năng đi qua nhiều module hoặc hệ thống và bản phân tích có IA tương ứng, thêm ít nhất 1 TC end-to-end. Đặt module là "Cross-module > [Module 1] + [Module 2]".
+Khi tính năng đi qua nhiều module hoặc hệ thống và bản phân tích có IA tương ứng, thêm ít nhất 1 TC end-to-end. Nhãn `[E2E]`, scenario nêu các module, vd `[E2E] Cart → Checkout discount`.
 
 ## Nháp → lint → review → tạo (một vòng, không lặp)
 
@@ -132,7 +130,7 @@ Testlane không xoá được case, nên lô phải đúng **trước** khi tạ
 1. **Nháp:** sắp lô theo priority, đánh số, ghi `runs/<KEY>/testcases.draft.json`:
    ```json
    {"key": "PROJ-123", "cases": [
-     {"internalId": "TC-PROJ-001", "module": "Orders > Export", "scenario": "[Happy] Export CSV", "priority": "High",
+     {"internalId": "D01", "scenario": "[Happy] Export CSV", "priority": "High",
       "preconditions": ["…"], "steps": ["…"], "expected": "…", "scopeRef": ["BR1"], "source": "AC1",
       "labels": [], "codes": [], "notes": ""}]}
    ```
@@ -143,7 +141,7 @@ Testlane không xoá được case, nên lô phải đúng **trước** khi tạ
 
 Gọi trực tiếp với yêu cầu nhỏ (≤ 5 case, không qua `qa-issue-run`) thì được bỏ bước 3, nhưng không bỏ bước 2.
 
-**Người dùng sửa case sau đó:** nhận góp ý theo **mã** (`TC-…`, `BR…`, `A…`, `Q…`), chỉ sửa đúng case đó bằng `update_test_case`. Mỗi góp ý ghi một bài học (`lessons.mjs add`, trigger `qa`); kiểu lỗi lặp lại thì script gộp và Gate 2 đề xuất thành luật trong skill, `lint_cases.mjs` hoặc 9 điều của reviewer.
+**Người dùng sửa case sau đó:** nhận góp ý theo **mã** (mã Testlane, `BR…`, `A…`, `Q…`), chỉ sửa đúng case đó bằng `update_test_case`. Mỗi góp ý ghi một bài học (`lessons.mjs add`, trigger `qa`); kiểu lỗi lặp lại thì script gộp và Gate 2 đề xuất thành luật trong skill, `lint_cases.mjs` hoặc 9 điều của reviewer.
 
 ## Testlane Integration (đích tạo test case)
 
@@ -191,27 +189,25 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
 `create_test_cases` sinh id Testlane **theo đúng thứ tự các case trong mảng `cases`**, nên thứ tự truyền vào chính là thứ tự hiển thị. Vì vậy phải sắp xếp trước khi gọi:
 
 1. **Sắp theo priority giảm dần**: `High` → `Medium` → `Low`. (Case gán `Critical` đã map thành `High` ở bước map field — gom chung vào nhóm `High`.)
-2. **Trong cùng một mức priority**, giữ thứ tự theo loại case để đọc cho có mạch: Happy → Negative → Boundary → Validation → Edge → Regression → Security → Performance. Case `env-blocked` xếp cuối.
-3. **Đánh số `Test Case ID` sau khi sắp xếp**, bắt đầu từ `001`. Không đánh số trước rồi sắp lại — ID phải chạy liền mạch từ trên xuống.
+2. **Trong cùng một mức priority**, giữ thứ tự theo loại case để đọc cho có mạch: Happy → Negative → Boundary → Validation → Edge → Regression → E2E → Security → Performance. Case `env-blocked` xếp cuối.
+3. **Đánh số mã nháp sau khi sắp xếp**, bắt đầu từ `D01`. Không đánh số trước rồi sắp lại — ID phải chạy liền mạch từ trên xuống.
 
-> Hệ quả: case `High` luôn nằm đầu danh sách và mang số nhỏ nhất, người chạy test biết ngay phải làm gì trước.
+> Hệ quả: case `High` luôn nằm đầu danh sách và mang mã Testlane nhỏ nhất, người chạy test biết ngay phải làm gì trước.
 
 ### Map field: test case sinh ra → Testlane `create_test_case`
 
 | Field Testlane | Lấy từ | Ghi chú |
 |----------------|--------|---------|
 | `taskId` | (task vừa tạo ở bước 2) | bắt buộc |
-| `title` | `Test Case ID` + `Test Scenario` | ví dụ `"TC-PROJ-001 — [Boundary] Upload max files"` |
-| `steps` | `Preconditions` + `Steps` | HTML. Preconditions để ở đầu (`<p><b>Preconditions:</b> ...</p>`), Steps là `<ol><li>...</li></ol>`. Escape ký tự `<`, `>`, `&` trong nội dung (vd payload XSS) thành `&lt;` `&gt;` `&amp;` |
-| `expectedResult` | `Expected Result` | HTML (`<p>...</p>`) |
+| `title` | `Test Scenario` | nguyên văn, vd `"[Boundary] Upload max files"`; không thêm mã, module hay tiền tố |
+| `steps` | `Preconditions` + `Steps` | HTML cố định: `<p><b>Preconditions:</b></p><ul><li>…</li></ul><ol><li>…</li></ol>` (không có precondition thì bỏ 2 phần đầu). Escape ký tự `<`, `>`, `&` trong nội dung (vd payload XSS) thành `&lt;` `&gt;` `&amp;` |
+| `expectedResult` | `Expected Result` | `<p>…</p>`; có nhãn hoặc Notes thì thêm đúng một dòng `<p><i>[expected-unconfirmed · A2] <notes></i></p>` |
 | `priority` | `Priority` | Testlane chỉ có `Low/Medium/High` → **map `Critical` → `High`**; High→High, Medium→Medium, Low→Low |
 | `status` | `Labels` | Mặc định `not-run`. Case `env-blocked` → `skipped` |
-| `actualResult` | — | Chỉ case `env-blocked`: `<p>env-blocked: <lý do> (nguồn: guide)</p>` |
+| `actualResult` | — | Chỉ case `env-blocked`: `<p><b>Result:</b> skipped — env-blocked: <reason> (source: guide)</p>` (template `actualResult` ở `qa-execute-testcase` mục 4) |
 | `fields` | `Scope ref`, `Source`, `Labels` | `[{name: "Scope ref", value: "<p>BR2</p>"}, {name: "Source", value: "<p>AC2</p>"}, {name: "Labels", value: "<p>expected-unconfirmed, A2</p>"}]` (Source/Labels chỉ khi có) |
 
-`Module`, `Notes` không có field riêng trên Testlane:
-- Nếu có nhãn hoặc `Notes`, nối vào cuối `expectedResult`: `<p><i>[expected-unconfirmed · A2] Note: <nội dung notes></i></p>` để người chạy thấy ngay (field `Labels` dùng để lọc).
-- `Module` có thể bỏ (đã phản ánh trong task/tags) hoặc đưa vào đầu `title` nếu cần phân biệt.
+`Notes` không có field riêng: đi vào dòng nghiêng cuối `expectedResult` như trên. Không có field Module (tính năng đã nằm ở task và tags).
 - Cần thêm data setup dài (bảng dữ liệu seed, ma trận giá trị) thì dùng `fields` với name `Test data` / `Preconditions` / `Environment` thay vì nhồi hết vào `steps`.
 
 ### Sau khi tạo xong
@@ -220,7 +216,7 @@ Test case **không gắn trực tiếp vào project** — phải qua một Task 
 - Ghi `runs/<KEY>/testcases.json`:
   ```json
   {"taskId": "...", "taskTitle": "[KEY] ...", "cases": [
-    {"internalId": "TC-PROJ-001", "testlaneId": "TC-PROJ-1234", "title": "...", "priority": "High",
+    {"internalId": "D01", "testlaneId": "TC-PROJ-1234", "title": "...", "priority": "High",
      "scopeRef": ["BR2"], "source": "AC2", "labels": ["expected-unconfirmed"], "codes": ["A2"], "status": "not-run"}]}
   ```
   Lấy `testlaneId` từ kết quả `create_test_cases`. Không hỏi người dùng giữa chừng.

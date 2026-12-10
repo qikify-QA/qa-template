@@ -1,22 +1,23 @@
 ---
 name: qa-report-bug
-description: "Report bugs from an issue's failed cases: (A) right after a test run, show the failed cases to QA in chat and ask whether to create a Testlane BUG, creating only the ones QA picks; (B) when QA asks, post a bug comment on the original Jira issue tagging the Dev, drafted in chat first and posted only after QA approves; (C) when Dev reports a fix, re-run the bug's cases without asking and set the Testlane BUG to Done only when they pass (still failing → the same BUG stays open, no new BUG). Each bug holds only: title, precondition, steps, actual, expected (citing a BR), evidence images. Use after an execute run with failed cases, or when the user says \"report bug\", \"create bug\", \"tạo bug\", \"log bug to Jira\", \"comment bug for dev\", \"dev fixed <KEY>/<BUG-id>\", \"dev đã fix\"."
+description: "Report bugs from an issue's failed cases: (A) right after a test run, show the failed cases to QA in chat and ask whether to create a Testlane BUG, creating only the ones QA picks; (B) when QA asks, post a bug comment on the original Jira issue tagging the Dev, drafted in chat first and posted only after QA approves; (C) when Dev reports a fix, re-run the bug's cases without asking and set the Testlane BUG to Done only when they pass (still failing → the same BUG stays open, no new BUG); (D) post the open questions (Q) and assumptions (A) from decisions.md as a Jira comment tagging the Dev, only after QA approves the draft shown at Gate 1. Each bug holds only: title, precondition, steps, actual, expected (citing a BR), evidence images. Use after an execute run with failed cases, or when the user says \"report bug\", \"create bug\", \"tạo bug\", \"log bug to Jira\", \"comment bug for dev\", \"dev fixed <KEY>/<BUG-id>\", \"dev đã fix\", \"gửi câu hỏi cho dev\", \"post Q&A\", \"đăng câu hỏi\"."
 ---
 
-# qa-report-bug: Testlane BUG, Jira comment, close BUG when Dev fixes
+# qa-report-bug: Testlane BUG, Jira comment, close BUG when Dev fixes, Q&A comment
 
-Shared rules: `.claude/qa-common.md`. This skill is the **only** place that creates or changes a Testlane BUG and the only place that writes to Jira (adding a bug comment, nothing else). Talk to QA in the language they use; bug content follows "Bug content" below.
+Shared rules: `.claude/qa-common.md`. This skill is the **only** place that creates or changes a Testlane BUG and the only place that writes to Jira (adding a bug comment or a Q&A comment, nothing else). Talk to QA in the language they use; bug content follows "Bug content" below.
 
 | Action | When | Needs QA approval? |
 |---|---|---|
 | A. Create Testlane BUG | As soon as an execute run ends with `failed` cases (called by qa-issue-run; don't wait for other issues or Gate 2) | Yes: ask in chat, create the ones QA picks |
 | B. Jira comment + tag Dev | When QA asks | Yes: draft first, post when QA says "post" / "đăng" |
 | C. Re-test → BUG Done | When QA reports that Dev fixed it: Done only after the bug's cases pass again | **No**, don't ask again |
+| D. Jira Q&A comment + tag Dev | Unsent open `Q` or unanswered `A` (Gate 1, or a short message when Gate 1 auto-passes) | Yes, always (also for assumptions only): post when QA says "post" / "đăng" |
 
 ## 1. Collect bugs
 
-Input: issue key, optionally a list of cases (`TC-…`). Read:
-- `runs/<KEY>/results.md` (Failed section), `testcases.draft.json` (preconditions, steps, expected, `scopeRef`, `source`), `testcases.json` (real status), `analysis.md` (BR table), `evidence/<KEY>/`.
+Input: issue key, optionally a list of cases (Testlane ids). Read:
+- `runs/<KEY>/results.md` (`### Bug drafts`), `testcases.draft.json` (preconditions, steps, expected, `scopeRef`, `source`), `testcases.json` (real status), `analysis.md` (BR table), `evidence/<KEY>/`.
 - No local files: read the cases from Testlane (`list_test_cases` by task) and their `actualResult`.
 
 Picking bugs:
@@ -63,9 +64,9 @@ Style, so the Dev's agent can reproduce right away:
 Show QA in chat, one message per execute run:
 
 ```
-<KEY>: N failed cases
-(section 2 content, without the @<Dev> line)
-Create a Testlane BUG for which ones? ("all", "1, 3", or "none")
+## Failed — <KEY>
+**Cần bạn:** tạo Testlane BUG cho bug nào? ("all", "1, 3", hoặc "none")
+(section 2 content, without the @<Dev> line; each bug adds `- Cases: <Testlane ids>`)
 ```
 
 Severity is set from case priority (Critical/High → High, Medium → Medium, Low → Low; data loss, data leak, or main flow blocked → Critical). Don't block: the issue's other steps keep running while QA hasn't answered.
@@ -73,7 +74,7 @@ Severity is set from case priority (Critical/High → High, Medium → Medium, L
 For each bug QA picks:
 1. `report_bug` with `testCaseId` = the bug's first failed case (Testlane id in `testcases.json`), `title` = bug title, `description` = HTML of section 2 (without the Dev tag line), `severity`. Do **not** pass `reportTo` (no Slack/Jira) unless QA asks. A bug covering several cases: record the other cases in `bugs.json` only, don't create duplicate bugs.
 2. Images: `add_bug_image` for each image of that bug.
-3. Write `runs/<KEY>/bugs.json` (`bugId`, `title`, `cases`, `br`, `evidence`, `status: "To Do"`) and the `bugId` on the case in `testcases.json`.
+3. Write `runs/<KEY>/bugs.json` (`bugId`, `title`, `cases` = Testlane ids, `br`, `evidence`, `severity`, `status: "To Do"`) and the `bugId` on the case in `testcases.json`.
 4. Reply in one line: the bug ids created, with case and severity (e.g. `BUG-57 (TC-004, High)`).
 
 ## 3B. Jira comment (when QA asks)
@@ -111,6 +112,29 @@ QA (or a Dev message QA pastes) says a bug (`BUG-…`), an issue (`<KEY>`), or "
    - Every case of the bug `passed` → `update_bug` with `status: "Done"`, change no other field; `bugs.json` `status: "Done"`, `doneAt`. A bug that already has a Jira issue (created with `reportTo: jira`) has its status owned by Jira: still set it, but tell QA the Jira webhook may overwrite it.
    - Any case still `failed` → leave the BUG open (not Done), add `retestFailedAt` + the new actual to `bugs.json`, and show it to QA in chat as "BUG-… still fails after the fix: <actual>". Don't offer a new BUG for that case; QA decides whether to tell Dev (3B).
 4. Reply in one line: which bugs are Done, which still fail.
+
+## 4. Q&A comment for Dev (D)
+
+Source: `runs/<KEY>/decisions.md`, `Q` and `A` rows with an empty answer column **whose code is not yet in `qaComments[].codes` of `runs/<KEY>/state.json`** (never resend a code). `qa-issue-run` shows the draft at Gate 1, or in a short `## Assumption — <KEY>` message when Gate 1 auto-passes but unsent `A` remain; called alone, show the draft the same way. **Always ask before posting**, including an assumptions-only comment. The comment holds **only** the Q and A report, in English: no greeting, no context, no case ids, no internal codes for sources (`AC2`, `kb_id`): write the source in plain words or leave it out.
+
+```
+@<Dev>
+
+## QA questions — <KEY>
+
+**Q1: <question answerable yes/no or by picking one option>**
+- Proposed: <answer> (<plain source, e.g. "per Dev comment 2026-12-01">)
+
+**Q2: …**
+
+**Assumptions (reply only if wrong)**
+- A1: <assumption>
+- A2: …
+```
+- Keep the `Q`/`A` codes from `decisions.md` so the Dev's answer maps back. No `Q` → only the Assumptions block (still asked first); no unsent row → nothing to send.
+- Rendering and indentation as section 2. Dev to tag: as in section 2. Ask: `Post to <KEY>, tagging <Dev name>? (tell me what to change, or "post")`; never post a draft QA has not approved as shown.
+- Posting: `addOrEditJiraIssueComment`, `contentFormat: "html"`, same mention/heading HTML as 3B, each question `<p><strong>Q1: …</strong></p><ul><li><p>Proposed: …</p></li></ul>`, assumptions one `<ul>`. Then append `{commentId, postedAt, dev, codes: [...]}` to `qaComments` in `runs/<KEY>/state.json`. QA says "không" / "no" → append `{declined: true, codes: [...]}` so the same codes are not offered again.
+- **Answers:** when QA says the Dev replied (or pastes it), read the issue's newer comments with `getJiraIssue` (read only), write each answer into the `Trả lời` column of `decisions.md` (who, date, verbatim), then `qa-issue-run` continues as in "Khi người dùng trả lời".
 
 ## Boundaries
 

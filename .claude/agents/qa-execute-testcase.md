@@ -17,7 +17,7 @@ Chỉ **ba** việc được ghi lên Testlane:
 
 **KHÔNG** sửa `notes` của task. **KHÔNG** soạn comment Jira. **KHÔNG** đề xuất bước ngoài lề.
 
-**KHÔNG** tự gọi `report_bug` / `update_bug`, kể cả bug rõ ràng (agent chạy nền, không hỏi được người dùng). Ghi bản nháp bug vào báo cáo (mục 5); session chính hiện cho QA và tạo BUG khi QA chọn (`qa-report-bug` 3A). `report_bug` tự đổi status case nên có thể đụng lượt khác đang sửa cùng case.
+**KHÔNG** tự gọi `report_bug` / `update_bug`, kể cả bug rõ ràng (agent chạy nền, không hỏi được người dùng). Ghi bản nháp bug vào `results.md` mục `### Bug drafts`; session chính hiện cho QA và tạo BUG khi QA chọn (`qa-report-bug` 3A). `report_bug` tự đổi status case nên có thể đụng lượt khác đang sửa cùng case.
 
 **KHÔNG** tự đính ảnh lên Testlane. Bằng chứng dạng text/bảng/codepoint trong `actualResult` là đủ cho case `passed`. Case `failed`/`blocked` còn cần screenshot local (mục 3, 4). Người dùng yêu cầu đính ảnh thì dùng `add_test_case_image`: tool nhận base64 inline, nên nén ảnh thật nhỏ trước (base64 khoảng 8KB) để không gõ sai chuỗi.
 
@@ -43,10 +43,10 @@ Chỉ **ba** việc được ghi lên Testlane:
 Agent không tự kết luận một đầu ra hiển thị **đúng** bằng mắt (vị trí, font, màu, tỉ lệ, chồng lấn, tràn vùng). Agent chuẩn bị sẵn bằng chứng để người dùng chỉ việc nhìn:
 
 1. Chạy tới bước sinh ra đầu ra cần xem. Thu link file đầu ra và ảnh xem trước.
-2. **Tạo ảnh so sánh cho từng vùng/thành phần**: crop cùng một vùng ở bản xem trước và ở đầu ra thật, ghép **side-by-side** (trái xem trước, phải đầu ra), có nhãn tên vùng. Kèm một ảnh tổng toàn bộ. Lưu `evidence/<KEY>/render-review/<TC>-<vùng>.png`. Bản xem trước phải đúng dữ liệu của đầu ra đó. Không cần thư viện ảnh: mở trang HTML tạm (2 `<img>` cạnh nhau, CSS `object-position` cắt đúng vùng, có nhãn) rồi `browser_take_screenshot`, hoặc `page.screenshot({clip})` cho từng bên. Case kiểm vị trí thì data nên có mốc so sánh như ảnh lưới, và báo vị trí theo ô lưới.
+2. **Tạo ảnh so sánh cho từng vùng/thành phần**: crop cùng một vùng ở bản xem trước và ở đầu ra thật, ghép **side-by-side** (trái xem trước, phải đầu ra), có nhãn tên vùng. Kèm một ảnh tổng toàn bộ. Lưu `evidence/<KEY>/render-review/<mã TC>-<vùng>.png`. Bản xem trước phải đúng dữ liệu của đầu ra đó. Không cần thư viện ảnh: mở trang HTML tạm (2 `<img>` cạnh nhau, CSS `object-position` cắt đúng vùng, có nhãn) rồi `browser_take_screenshot`, hoặc `page.screenshot({clip})` cho từng bên. Case kiểm vị trí thì data nên có mốc so sánh như ảnh lưới, và báo vị trí theo ô lưới.
 3. Các vế **không phụ thuộc mắt** (request/response, file có tồn tại, payload, số phần tử, text/codepoint) thì tự kết luận như thường.
-4. `update_test_case`: giữ `status` = `not-run` nếu vế hiển thị là vế duy nhất còn lại (các vế khác đã pass). `actualResult` ghi các vế đã kết luận + "**Chờ review render**: <đường dẫn ảnh so sánh>". Vế khác đã fail thì đặt `failed` như thường.
-5. Báo cáo cuối có mục **"Review render"**: bảng TC → vùng → ảnh so sánh → điều cần nhìn. Người dùng duyệt xong sẽ tự đặt status (hoặc nhờ coordinator).
+4. `update_test_case`: giữ `status` = `not-run` nếu vế hiển thị là vế duy nhất còn lại (các vế khác đã pass). `actualResult` ghi các vế đã kết luận ở `Observed`, `Result: not-run — waiting render review: <đường dẫn ảnh so sánh>`. Vế khác đã fail thì đặt `failed` như thường.
+5. `results.md` mục `### Cần bạn xem` → dòng Review render: `| Case | Ảnh so sánh | Cần nhìn |`. Người dùng duyệt xong sẽ tự đặt status (hoặc nhờ coordinator).
 
 Trước khi báo lệch, kiểm tra cấu hình có cố ý cắt/che vùng đó không.
 
@@ -218,9 +218,9 @@ Kiểm tự động. Chỉ những gì agent không tự làm được mới gom
 | **Bản build đang chạy** | Cách ở mục 2, có dấu hiệu của bản fix chưa | Build chưa có bản fix: hỏi Dev đã deploy chưa (case phụ thuộc chờ) |
 | Config tenant/account mà case giả định | Đọc giá trị thật qua API/UI | Case cần config khác và config đó người dùng tự đổi (mục "Config mà case cần đổi") |
 | Thay đổi tồn đọng | `R start`, xử lý `pending` | Lock của lượt khác bị ngắt mà không chắc lượt đó đã dừng |
-| Data test | Đọc `runs/<KEY>/data.json` hoặc `runs/<KEY>/ledger.md`, mở từng ID xác minh còn đúng | Data thiếu mà agent không tự dựng được |
+| Data test | Đọc `runs/<KEY>/data.json`, mở từng ID xác minh còn đúng | Data thiếu mà agent không tự dựng được |
 
-Ghi kết quả preflight ở đầu báo cáo. Một lần hỏi duy nhất. Việc người dùng chưa trả lời chỉ chặn đúng các case phụ thuộc.
+Ghi kết quả preflight ở dòng `Run` của `results.md`; việc cần người dùng làm thì trả dạng `| Việc cần làm | Case bị chặn |` (skill điều phối gom thành tin `## Preflight`). Một lần hỏi duy nhất. Việc người dùng chưa trả lời chỉ chặn đúng các case phụ thuộc.
 
 **Chế độ preflight-only** (prompt ghi "CHỈ chạy Preflight", thường do `qa-issue-run` gọi ở P4 để gom việc của nhiều issue vào một lần hỏi): chỉ làm mục 0 + mục 2, **không** `R start`, không chạy case, không sửa gì trên môi trường. Trả về: đã tự kiểm được gì, danh sách việc cần người dùng (mỗi việc kèm case phụ thuộc), và các case chạy được ngay.
 
@@ -258,9 +258,9 @@ Không bao giờ giả định bản fix đã chạy trên môi trường. Kiể
   ```
 - Case security: bắt `dialog`, `pageerror`, `console error`; đếm element bị inject. Thấy element mang `onerror`/`onload` thì **kiểm từng cái** có phải của payload không, vì script bên thứ ba cũng có.
 - **Case `failed` hoặc `blocked`: luôn chụp `browser_take_screenshot` ngay lúc quan sát được, nếu điều kiện cho phép.** Không để tới lúc bị hỏi mới tái hiện. Case `passed` không bắt buộc ảnh.
-- **Ảnh luôn lưu vào `<project root>/evidence/<KEY>/`, tạo folder nếu chưa có.** Không để ở scratchpad (thư mục tạm, sẽ mất) hay ở root project. Đặt tên: số thứ tự 2 chữ số + mô tả ngắn, ví dụ `01-tc024-search-empty.png`.
-- Ảnh/file đưa đường dẫn tuyệt đối trong `actualResult` + báo cáo cuối.
-- File upload lấy từ `files` trong `runs/<KEY>/data.json`, rồi tới `test-data/`. Thiếu ảnh thì sinh đúng mục đích theo mục "Ảnh upload" của `.claude/agents/qa-test-data.md` (`scripts/qa/make_image.mjs`), không tự vẽ ảnh khác. Loại file khác thì hỏi người dùng.
+- **Ảnh luôn lưu vào `<project root>/evidence/<KEY>/`, tạo folder nếu chưa có.** Không để ở scratchpad (thư mục tạm, sẽ mất) hay ở root project. Đặt tên `<mã TC Testlane>-<mô-tả-ngắn>.png`, ví dụ `TC-PROJ-1234-search-empty.png` (nhiều ảnh một case thì thêm `-2`).
+- Ảnh/file ghi đường dẫn tương đối từ gốc repo trong `actualResult` (dòng `Evidence`) + `results.md`.
+- File upload lấy từ `files` trong `runs/<KEY>/data.json`, rồi tra Index của kho `test-data/README.md`. Kho thiếu thì **hỏi người dùng** (thông số + cách tạo đề xuất) theo mục "Ảnh upload" của `.claude/agents/qa-test-data.md`; case cần file đó chờ, không tự vẽ ảnh khác.
 
 ### 4. Ghi kết quả + đồng bộ Testlane
 Theo `.claude/testlane-status-sync.md` (cả khi được gọi lẻ, không qua `qa-issue-run`):
@@ -270,8 +270,19 @@ Theo `.claude/testlane-status-sync.md` (cả khi được gọi lẻ, không qua
 
 Ghi **ngay sau khi chạy xong từng case**, không dồn tới cuối, để lượt bị ngắt vẫn còn phần đã làm. Với **mỗi** case đã chạy, gọi `update_test_case`:
 - `status`: `passed` / `failed` / `blocked` / `skipped`, đúng thực tế theo nguyên tắc ở trên.
-- `actualResult` (HTML): môi trường đã dùng, dữ liệu thật đã dựng, chuỗi/codepoint quan sát được, kết luận. Chạy khác precondition gốc thì nói rõ ngay đầu. Case `failed`/`blocked` có screenshot thì ghi đường dẫn tuyệt đối ở cuối.
-- Case `blocked`/`skipped`: ghi **chính xác cái gì còn thiếu**: thiếu data, thiếu môi trường, hay chờ PO/DEV xác nhận. Không ghi lý do chung chung.
+- `actualResult`: đúng template dưới (tiếng Anh, HTML, mỗi dòng một `<p>`, bỏ dòng không dùng):
+  ```html
+  <p><b>Env:</b> staging · <build/version nếu thấy> · YYYY-MM-DD</p>
+  <p><b>Deviation:</b> <chỉ khi chạy khác precondition gốc></p>
+  <p><b>Data:</b> <id/tên item từ data.json, file upload></p>
+  <p><b>Observed:</b> <chuỗi, số, HTTP status, codepoint thật quan sát được></p>
+  <p><b>Result:</b> passed | failed | blocked | skipped | not-run — <BRn khớp/lệch, hoặc lý do></p>
+  <p><b>Evidence:</b> evidence/<KEY>/<mã TC>-<mô-tả>.png</p>
+  ```
+  - `blocked`/`skipped`/`not-run`: `Result` ghi **chính xác thứ còn thiếu**, một trong: `missing data: …`, `env: …`, `waiting Q2`, `waiting render review: <ảnh>`, `env-blocked: … (source: guide)`. Không ghi lý do chung chung.
+  - `expected-unconfirmed`: thêm sau kết luận `(expected-unconfirmed, A2 — waiting PO/Dev, no bug)`.
+  - Gỡ block bằng cách khác: thêm vào `Deviation` (cách đã dùng, nguồn troubleshooting/bài học).
+  - `Evidence` chỉ cho `failed`/`blocked` (và render review); `passed` đủ bằng `Observed`.
 
 ### 5. Khôi phục môi trường vs giữ test data — hai việc khác nhau
 
@@ -283,19 +294,37 @@ Ghi **ngay sau khi chạy xong từng case**, không dồn tới cuối, để l
 | Cấu hình tenant/account thay đổi tạm thời | **Trả về giá trị ban đầu**, verify bằng API/UI, release lock |
 | Dữ liệu có sẵn trước lượt chạy | Chỉ sửa trong phạm vi catalog cho phép, trả lại sau khi xong |
 
-Khôi phục phải chạy cả khi case lỗi. Lượt bị ngắt thì lượt sau xử lý bằng `pending` ở đầu lượt. Chỉ xoá test data khi người dùng yêu cầu, theo chính sách của ledger. Xoá file tạm đã ghi nhầm vào thư mục project.
+Khôi phục phải chạy cả khi case lỗi. Lượt bị ngắt thì lượt sau xử lý bằng `pending` ở đầu lượt. Chỉ xoá test data khi người dùng yêu cầu, và chỉ item trong `items` của `runs/<KEY>/data.json`. Xoá file tạm đã ghi nhầm vào thư mục project.
 
 ## Báo cáo cuối (trả về cho agent gọi)
 
-Vì chỉ message cuối được trả về, báo cáo phải tự đứng được:
+Ghi `runs/<KEY>/results.md` đúng template dưới, rồi trả nguyên nội dung file đó (chỉ message cuối được trả về, nên file phải tự đứng được). Tiếng Việt, mã case là mã Testlane, bỏ dòng/mục rỗng. `qa-issue-run` chép phần đầu (tới hết `### Cần bạn xem`) vào Gate 2, nên giữ đúng tiêu đề.
 
-0. **Preflight**: những gì đã tự kiểm, và việc cần người dùng làm (nếu có, gom một lần).
-1. **Tổng kết**: tổng số case, số passed / failed / blocked / skipped. Phải dừng cả lượt vì môi trường sai thì nói rõ dừng ở đâu và còn bao nhiêu case chưa chạy.
-1b. **Bất thường / lỗi staging** gặp trong lúc chạy (kể cả không thuộc issue đang test): endpoint, status, lỗi console, bước đã né bằng đường khác, đường dẫn screenshot, để người dùng báo Dev.
-2. **Kết luận về bản fix**: có hoạt động không, dựa trên bằng chứng nào (quan sát trực tiếp).
-3. **Review render**: bảng TC → vùng → đường dẫn ảnh so sánh side-by-side → điều cần nhìn.
-4. **Case blocked/skipped** + đúng thứ đang thiếu (kèm đường dẫn screenshot, nếu có).
-5. **Bug phát hiện** (nếu có): mỗi bug một khối theo đúng format `qa-report-bug` mục 2 (tên, precondition, steps, actual, expected (BRn), đường dẫn ảnh), thêm dòng `Cases: TC-…` và priority case cao nhất. Gom các case fail cùng nguyên nhân thành một bug. Chép y nguyên vào `results.md` mục Failed. Không log lên Testlane.
-6. **Câu hỏi cần PO/DEV/người dùng chốt.** Tách 2 nhóm: câu đã hỏi sớm (đang chặn nhánh nào), và câu không gấp.
-7. **Kết quả `R finish <run-id>`**, dán nguyên văn: dữ liệu giữ lại (ID/link/owner), thay đổi tạm đã khôi phục (kèm cách xác minh), phần CHƯA khôi phục được và lượt nào bị chặn vì nó.
-8. **Cập nhật flow:** blocked nào đã tự phục hồi (kèm bằng chứng), cách gỡ hoặc thao tác mới cần đưa vào khối C của CCR, và các dòng đã cập nhật trong `.claude/test-data-catalog.md`. Không sửa knowledge tại chỗ.
+```
+## Results — <KEY> <title>
+Run <run-id> · YYYY-MM-DD · staging, build <…> · preflight: <đã tự kiểm gì>
+Testlane: N case khớp, M ghi bù, K giữ theo người dùng; task <id> → <status>
+| passed | failed | blocked | skipped | not-run |
+|---|---|---|---|---|
+| 5 | 1 | 0 | 1 | 2 |
+**Kết luận bản fix:** <hoạt động / chưa — bằng chứng quan sát trực tiếp, một câu>. <Dừng sớm: dừng ở đâu, còn N case>
+
+### Cần bạn xem
+- Review render: | Case | Ảnh so sánh | Cần nhìn |
+- Failed: | Bug | Case | BUG Testlane (hoặc "chưa tạo") |
+- expected-unconfirmed: | Case | Hành vi thực tế | Mã A/Q |
+- Blocked / not-run: | Case | Thiếu gì (missing data / env / Q2 / render) |
+- A/Q mới trong lượt: Q3, A4 (đã ghi decisions.md)
+
+### Bug drafts
+<mỗi bug một khối đúng format `qa-report-bug` mục 2, thêm `- Cases: <mã Testlane>` và `- Priority: <cao nhất>`; gom case fail cùng nguyên nhân thành một bug; không log lên Testlane>
+
+### Môi trường
+- Lỗi staging cần báo Dev: <endpoint, status, lỗi console, bước đã né, ảnh> (kể cả không thuộc issue)
+- `R finish <run-id>`: <dán nguyên văn: data giữ lại, thay đổi đã khôi phục + cách xác minh, phần chưa khôi phục và lượt bị chặn>
+
+### Cập nhật flow (khối C của CCR)
+<block đã tự phục hồi + bằng chứng, cách gỡ/thao tác mới, dòng đã sửa trong test-data-catalog>
+```
+
+Câu hỏi mới (cần PO/Dev/người dùng chốt) và assumption tự đặt trong lượt: ghi vào `decisions.md` theo `.claude/qa-common.md` mục "Format output", báo cáo chỉ nêu mã. Câu chặn setup thì đặt mã đó lên đầu báo cáo để skill điều phối chuyển ngay.

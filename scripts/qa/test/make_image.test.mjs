@@ -10,9 +10,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const SCRIPT = path.join(ROOT, 'scripts/qa/make_image.mjs');
-const DIR = `test-data/_make_image_test_${process.pid}`;
+const DIR = `test-data/_make_image_test_${process.pid}/photo`;
+const INDEX = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mi-index-')), 'README.md');
+fs.writeFileSync(INDEX, '# test\n\n## Index\n\n| File | Loại |\n|---|---|\n');
 const run = (...a) => {
-  const r = spawnSync('node', [SCRIPT, ...a], { encoding: 'utf8', cwd: ROOT });
+  const r = spawnSync('node', [SCRIPT, ...a], { encoding: 'utf8', cwd: ROOT, env: { ...process.env, QA_TEST_DATA_INDEX: INDEX } });
   return { code: r.status, err: r.stderr, out: r.stdout.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) };
 };
 let skip = false;
@@ -57,4 +59,15 @@ test('check bắt ảnh nhiễu và ảnh một màu', { skip }, () => {
   assert.equal(r.code, 1); assert.match(r.out[0].fail.join(), /một màu/);
 });
 
-test.after(() => fs.rmSync(path.join(ROOT, DIR), { recursive: true, force: true }));
+test('kho theo mục đích: không theo mã issue, không ghi đè, tự thêm dòng Index', { skip }, () => {
+  assert.match(run('photo', '--out', `test-data/_make_image_test_${process.pid}/PROJ-12/x.jpg`).err, /mã issue/);
+  assert.doesNotMatch(run('photo', '--out', `test-data/_make_image_test_${process.pid}/exif-6/x.jpg`).err, /mã issue/);
+  assert.match(run('photo', '--out', 'test-data/x.jpg').err, /thư mục mục đích/);
+  let r = run('photo', '--subject', 'mug', '--used', 'PROJ-1', '--out', `${DIR}/mug-red-photo-1200x800.jpg`);
+  assert.equal(r.code, 0, r.err); assert.equal(r.out[0].indexed, true);
+  const idx = fs.readFileSync(INDEX, 'utf8');
+  assert.match(idx, /\| `_make_image_test_\d+\/photo\/mug-red-photo-1200x800\.jpg` \| _make_image_test_\d+\/photo \| JPEG \| 1200×800 \|.*\| photo, mug \| make_image\.mjs photo --subject mug \|.*\| PROJ-1 \|/);
+  assert.match(run('photo', '--out', `${DIR}/mug-red-photo-1200x800.jpg`).err, /đã có trong kho/);
+});
+
+test.after(() => { fs.rmSync(path.join(ROOT, path.dirname(DIR)), { recursive: true, force: true }); fs.rmSync(path.dirname(INDEX), { recursive: true, force: true }); });
