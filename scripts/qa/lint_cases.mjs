@@ -20,7 +20,7 @@
  * Mỗi K phải có case (lỗi). BR có số ở cột Ràng buộc (min/max/≤/giới hạn) mà không có case [Boundary] → cảnh báo.
  *
  * Lỗi (exit 1): thiếu field, scenario không mở đầu bằng [Loại], Scope ref / mã A,Q không tồn tại, nhãn lạ, expected không có nguồn mà không gắn
- * expected-unconfirmed, sai thứ tự priority hoặc số ID nháp (D01, D02…), trùng ID.
+ * expected-unconfirmed, case mang mã Q chưa trả lời (ô cuối dòng Q trong decisions.md trống) mà không gắn expected-unconfirmed, sai thứ tự priority hoặc số ID nháp (D01, D02…), trùng ID.
  * Thứ tự priority + số ID liền mạch chỉ xét lô đầu. Case thêm sau khi lô đã lên Testlane (vd case chờ Q, case bổ sung
  * sau Gate 1) gắn `"added": true`, đứng cuối file và đi tiếp số cuối; không đánh số lại case đã có. Case thành thừa
  * (Q trả lời xong không cần nữa) gắn `"dropped": true` thay vì xoá khỏi draft, để số ID của case khác giữ nguyên.
@@ -95,6 +95,13 @@ for (const line of (read('analysis.md') || '').split('\n')) {
   combos.set(m[1], k);
 }
 const decCodes = new Set([...dec.values()].flatMap(s => [...s]));
+// Câu Q đã trả lời: ô cuối (cột "Trả lời (ai, ngày)") của dòng `| Q1 |` trong decisions.md có nội dung.
+// Case dựa vào Q đã trả lời có nguồn (câu trả lời), không bắt gắn expected-unconfirmed.
+const answeredQ = new Set();
+for (const line of (read('decisions.md') || '').split('\n')) {
+  const m = line.match(/^\|\s*\**(Q\d+)\**\s*\|(.*)\|\s*$/);
+  if (m && m[2].split('|').pop().trim()) answeredQ.add(m[1]);
+}
 
 const LABELS = new Set(['expected-unconfirmed', 'env-blocked']);
 const RANK = { Critical: 0, High: 0, Medium: 1, Low: 2 };
@@ -188,7 +195,8 @@ cases.forEach((c, i) => {
   const source = String(c.source ?? '').trim();
   if (!source && !labels.includes('expected-unconfirmed')) err(id, 'expected không có nguồn (source) mà không gắn expected-unconfirmed');
   for (const m of source.matchAll(/\b([AQ]\d+)\b/g)) if (!codes.includes(m[1])) err(id, `source dựa vào ${m[1]} nhưng codes không có ${m[1]}`);
-  if (codes.some(q => q.startsWith('Q')) && !labels.includes('expected-unconfirmed')) err(id, 'case mang mã Q phải gắn expected-unconfirmed');
+  const openQ = codes.filter(q => q.startsWith('Q') && !answeredQ.has(q));
+  if (openQ.length && !labels.includes('expected-unconfirmed')) err(id, `case mang mã ${openQ.join(', ')} chưa trả lời phải gắn expected-unconfirmed`);
 
   const vals = list(c.values);
   for (const pv of vals) {
