@@ -42,7 +42,7 @@ const registryFile = path.join(KDIR, '_registry.json');
 const registry = fs.existsSync(registryFile) ? JSON.parse(fs.readFileSync(registryFile, 'utf8')) : null;
 if (!registry) console.warn(`Cảnh báo: không thấy ${path.relative(ROOT, registryFile)} — kiểm tra QA_PRODUCT, QA_KNOWLEDGE_DIR. Chạy tiếp với key local.`);
 if (!fs.existsSync(MANIFEST)) {
-  console.error(`Thiếu ${path.relative(ROOT, MANIFEST)} — chép từ tests/prod/manifest.example.json rồi chạy lại`);
+  console.error(`Thiếu ${path.relative(ROOT, MANIFEST)} — khôi phục từ git (git checkout -- tests/prod/manifest.json) hoặc tạo file với nội dung {"objects": {}, "tasks": {}}, rồi chạy lại`);
   process.exit(2);
 }
 const dup = n => / \d+(\.\w+)?$/.test(n); // bản sao Finder ("features 2", "kb 2.json")

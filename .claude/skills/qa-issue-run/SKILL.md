@@ -28,7 +28,7 @@ Luật chung cho mọi bước (knowledge, state một chế độ, Testlane, Ji
 
 | File | Ai ghi | Nội dung |
 |---|---|---|
-| `state.json` | skill này | `{"key", "title", "phase", "gate1": "auto-pass|waiting|answered", "server", "runId", "testlane": {"taskId", "taskStatus", "synced"}, "updated"}` |
+| `state.json` | skill này | `{"key", "title", "phase", "gate1": "auto-pass|waiting|answered", "server", "runId", "testlane": {"taskId", "taskStatus", "synced"}, "dev": {"accountId", "name"}, "updated"}`. `dev` = Dev để tag trong comment Jira, ghi ở P1 |
 | `ticket.md` | qa-requirement-analysis | AC + comment quyết định, nguyên văn, mã `AC1`/`C1`; BR trỏ về đây, lint `--analysis` kiểm mọi AC có chỗ |
 | `analysis.md` | qa-requirement-analysis | Bản Requirement Analysis: BR, IA, Out of Scope, R, Environment Limits, Readiness, BR cho CCR |
 | `decisions.md` | qa-requirement-analysis, qa-gen-testcase, skill này | Nguồn duy nhất của Self-resolved và bảng `Q`/`A`: câu hỏi, đề xuất, **câu trả lời** (ai, ngày), case bị ảnh hưởng, đã áp chưa |
@@ -82,7 +82,7 @@ Mỗi bước ghi `start` ngay trước khi bắt đầu và `end` ngay khi xong
 - Nhiều key: xử lý P1–P2 **lần lượt từng issue** (rẻ, cần ngữ cảnh), gom Gate 1 chung, rồi P3–P5 song song theo mục "Song song".
 
 ### P1 — Phân tích
-Gọi skill `qa-requirement-analysis` (tool `Skill`, args: `<KEY> — gọi từ qa-issue-run`). Skill đó áp **thang quyết định** (ticket/comment → knowledge `CONFIRMED_EXPECTED` → probe staging/production read-only → tính năng tương tự), ghi `analysis.md` + `decisions.md`, không hỏi giữa chừng. `phase = analyzed`.
+Gọi skill `qa-requirement-analysis` (tool `Skill`, args: `<KEY> — gọi từ qa-issue-run`). Skill đó áp **thang quyết định** (ticket/comment → knowledge `CONFIRMED_EXPECTED` → probe staging/production read-only → tính năng tương tự), ghi `analysis.md` + `decisions.md`, không hỏi giữa chừng. Cùng bước này, lấy assignee của ticket Jira (`getJiraIssue` → `assignee.accountId`, `assignee.displayName`), mặc định coi là Dev, ghi vào `state.json`: `"dev": {"accountId": "...", "name": "..."}`. Ticket chưa có assignee thì không ghi. Resume mà `state.json` đã có `dev` thì giữ nguyên, không ghi đè (lúc đó ticket có thể đã chuyển assignee sang QA). `phase = analyzed`.
 
 ### P2 — Sinh test case
 Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input runs/<KEY>/analysis.md`). Mỗi case truy về một mục scope (`BR`/`IA`/`R`) của bản phân tích, có `source` cho expected, không case ngoài scope, không trần số lượng; nhãn `expected-unconfirmed` / `env-blocked`; mã `A`/`Q`. Skill đó tự chạy nháp → `lint_cases.mjs` (`phase = cases-drafted`) → agent `qa-testcase-review` review **analysis + case đúng một lần** (`phase = cases-reviewed`) → tạo lên Testlane các case không chờ `Q`, ghi `testcases.json` (`phase = cases-created`). Câu hỏi của reviewer đã thành `A`/`Q` trong `decisions.md`, đi chung Gate 1; không có vòng review thứ hai.
@@ -93,7 +93,7 @@ Gọi skill `qa-gen-testcase` (args: `<KEY> — gọi từ qa-issue-run, input r
   ```
   ## Gate 1 — <KEY>, <KEY>
   **Cần bạn:** duyệt comment gửi Dev ("post" / sửa gì), hoặc tự trả lời Q (đúng/sai là đủ).
-  ### <KEY> <title> — Readiness: Partially Ready · task <id>: N case, K chờ Q · reviewer sửa M mục
+  ### <KEY> <title> — Readiness: Partially Ready · task <id>: N case đã tạo, K case nháp chờ Q · reviewer sửa M mục
   Vấn đề / Dev giải quyết / Cần kiểm thử   (3 dòng, chép nguyên mục 1 của analysis.md)
   | Scope ref | Case |   (output của lint_cases.mjs, dùng mã Testlane; case chưa tạo ghi D07 (chờ Q1))
   Case chờ: Q1 → D07, D08 · Q2 → D09

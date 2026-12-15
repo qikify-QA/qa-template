@@ -7,7 +7,7 @@
  *   node scripts/qa/prod-run.mjs --env staging --spec tests/prod/<object>/x.mjs
  *   node scripts/qa/prod-run.mjs --env production --objects <object> | --smoke | --all
  *
- * Cần tests/prod/manifest.json và tests/prod/env.<môi trường>.json, QA tự chép từ file .example.json rồi điền.
+ * Cần tests/prod/manifest.json (có sẵn trong repo, bản rỗng {"objects": {}, "tasks": {}}) và tests/prod/env.<môi trường>.json (QA tự chép từ env.<môi trường>.example.json rồi điền).
  *
  * Object/feature = object_key/feature_key của repo knowledge (đồng bộ bằng sync_objects.mjs), cũng là tag task trên Testlane.
  * Cách chọn (in ra kèm lý do ở --plan):
@@ -49,7 +49,7 @@ if (todo) {
 lib.configure(envCfg);
 const manifestFile = path.join(PROD_DIR, 'manifest.json');
 if (!fs.existsSync(manifestFile)) {
-  console.error(`Thiếu ${path.relative(lib.ROOT, manifestFile)} — chép từ manifest.example.json rồi chạy scripts/qa/sync_objects.mjs`);
+  console.error(`Thiếu ${path.relative(lib.ROOT, manifestFile)} — khôi phục từ git (git checkout -- tests/prod/manifest.json) hoặc tạo file với nội dung {"objects": {}, "tasks": {}}, rồi chạy scripts/qa/sync_objects.mjs`);
   process.exit(2);
 }
 const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));

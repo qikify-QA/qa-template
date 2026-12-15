@@ -48,6 +48,8 @@ Kết quả cho mỗi điểm:
 1. Đã tra hết 4 bậc của thang quyết định mà vẫn không trả lời được.
 2. Đáp án làm đổi **scope**, **setup**, hoặc **expected result của case chính**. Không đổi những thứ đó → là assumption, không hỏi.
 
+Cần dựng data, sửa data hoặc chạy cleanup không phải là Q. QA tự làm được bằng SQL trên DB staging, hoặc gọi endpoint hỗ trợ nếu issue có.
+
 Mỗi câu blocking:
 - Viết **bằng tiếng Anh** (cột câu hỏi, đề xuất, và cột giả định của `A`), vì chép thẳng vào comment gửi Dev (`qa-report-bug` mục 4), không dịch lại.
 - Viết sao cho PO/Dev chỉ cần trả lời **đúng/sai** hoặc chọn 1 phương án: kèm **đáp án đề xuất** (`Đề xuất: …`) và căn cứ ngắn.

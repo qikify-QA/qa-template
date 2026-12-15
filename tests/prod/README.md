@@ -6,16 +6,15 @@ Agent phụ trách: `qa-prod-verify` (`.claude/agents/qa-prod-verify.md`). Runne
 
 ## Chuẩn bị
 
-Các file này do QA tự tạo và không commit:
+`manifest.json` có sẵn trong repo (bản rỗng `{"objects": {}, "tasks": {}}`) và được commit. Hai file env do QA tự tạo và không commit:
 
 ```bash
-cp tests/prod/manifest.example.json tests/prod/manifest.json
 cp tests/prod/env.staging.example.json tests/prod/env.staging.json
 cp tests/prod/env.production.example.json tests/prod/env.production.json
 node scripts/qa/sync_objects.mjs
 ```
 
-- `manifest.json`: object, feature, `affects`, fixture, task. Xoá `sample-object` và `PROJ-123` sau khi có key thật.
+- `manifest.json`: object, feature, `affects`, fixture, task. `sync_objects.mjs` và các agent tự điền key vào.
 - `env.<môi trường>.json`: `env`, `baseUrl`, `api`, `state`. Runner từ chối chạy khi còn giá trị `TODO`. Spec đọc các giá trị này qua `cfg`.
 - `state`: đường dẫn storageState tính từ gốc repo, hoặc `none` khi không cần session. Bỏ trường này thì runner dùng `playwright/.auth/mcp-isolated.json`. Cách tạo session ở `scripts/qa/README.md`.
 - Giá trị riêng của product thì thêm trường mới vào `env.<môi trường>.json`, spec đọc bằng `cfg.<tên trường>`.

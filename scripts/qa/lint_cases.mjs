@@ -20,7 +20,8 @@
  * Mỗi K phải có case (lỗi). BR có số ở cột Ràng buộc (min/max/≤/giới hạn) mà không có case [Boundary] → cảnh báo.
  *
  * Lỗi (exit 1): thiếu field, scenario không mở đầu bằng [Loại], Scope ref / mã A,Q không tồn tại, nhãn lạ, expected không có nguồn mà không gắn
- * expected-unconfirmed, sai thứ tự priority hoặc số ID nháp (D01, D02…), trùng ID.
+ * expected-unconfirmed, case mang mã Q chưa trả lời (ô "Trả lời" của dòng Q trống / chữ giữ chỗ / thiếu ô) mà không gắn
+ * expected-unconfirmed, case mang mã Q đã trả lời mà source không nhắc Qn, sai thứ tự priority hoặc số ID nháp (D01, D02…), trùng ID.
  * Thứ tự priority + số ID liền mạch chỉ xét lô đầu. Case thêm sau khi lô đã lên Testlane (vd case chờ Q, case bổ sung
  * sau Gate 1) gắn `"added": true`, đứng cuối file và đi tiếp số cuối; không đánh số lại case đã có. Case thành thừa
  * (Q trả lời xong không cần nữa) gắn `"dropped": true` thay vì xoá khỏi draft, để số ID của case khác giữ nguyên.
@@ -95,6 +96,30 @@ for (const line of (read('analysis.md') || '').split('\n')) {
   combos.set(m[1], k);
 }
 const decCodes = new Set([...dec.values()].flatMap(s => [...s]));
+// Câu Q đã trả lời: ô cột "Trả lời" (vị trí lấy từ header bảng Blocking Questions) của dòng `| Q1 |` trong decisions.md
+// có nội dung thật. Ô trống, chữ giữ chỗ (—, -, (chờ…), chờ, trống, TBD, N/A, pending) hoặc dòng thiếu ô so với header
+// đều là CHƯA trả lời. Không có cột header bắt đầu bằng "Trả lời"/"Answer" (cột "Câu hỏi (trả lời đúng/sai)" không tính) thì dòng Q phải đủ 6 ô (đúng template) và lấy ô cuối.
+const cellsOf = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(x => x.trim());
+const PLACEHOLDER = /^(?:[-—–]+|\(.*\)|chờ.*|trống.*|tbd|n\/?a|pending|\?+)$/i;
+const answeredQ = new Set();
+{
+  let header = null;
+  const lines = (read('decisions.md') || '').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim().startsWith('|')) { header = null; continue; }
+    if (/^\|[\s:|-]+\|\s*$/.test(line)) continue;
+    if (/^\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) { header = cellsOf(line); continue; }
+    const m = line.match(/^\|\s*\**(Q\d+)\**\s*\|/);
+    if (!m) continue;
+    const cells = cellsOf(line);
+    const ansIdx = header ? header.findIndex(h => /^(?:trả lời|answer)/i.test(h)) : -1;
+    let ans = '';
+    if (ansIdx >= 0) { if (cells.length >= header.length) ans = cells[ansIdx] || ''; }
+    else if (cells.length >= 6) ans = cells[cells.length - 1];
+    if (ans && !PLACEHOLDER.test(ans)) answeredQ.add(m[1]);
+  }
+}
 
 const LABELS = new Set(['expected-unconfirmed', 'env-blocked']);
 const RANK = { Critical: 0, High: 0, Medium: 1, Low: 2 };
@@ -188,7 +213,11 @@ cases.forEach((c, i) => {
   const source = String(c.source ?? '').trim();
   if (!source && !labels.includes('expected-unconfirmed')) err(id, 'expected không có nguồn (source) mà không gắn expected-unconfirmed');
   for (const m of source.matchAll(/\b([AQ]\d+)\b/g)) if (!codes.includes(m[1])) err(id, `source dựa vào ${m[1]} nhưng codes không có ${m[1]}`);
-  if (codes.some(q => q.startsWith('Q')) && !labels.includes('expected-unconfirmed')) err(id, 'case mang mã Q phải gắn expected-unconfirmed');
+  const openQ = codes.filter(q => q.startsWith('Q') && !answeredQ.has(q));
+  if (openQ.length && !labels.includes('expected-unconfirmed')) err(id, `case mang mã ${openQ.join(', ')} chưa trả lời phải gắn expected-unconfirmed`);
+  // Q đã trả lời mà case không gắn expected-unconfirmed: source phải nhắc Qn (expected đã đối chiếu với câu trả lời).
+  if (!labels.includes('expected-unconfirmed')) for (const q of codes.filter(q => q.startsWith('Q') && answeredQ.has(q)))
+    if (!new RegExp(`\\b${q}\\b`).test(source)) err(id, `case mang mã ${q} đã trả lời: source phải nhắc ${q} (expected theo câu trả lời)`);
 
   const vals = list(c.values);
   for (const pv of vals) {
