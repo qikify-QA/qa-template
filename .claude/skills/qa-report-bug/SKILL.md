@@ -57,7 +57,7 @@ Style, so the Dev's agent can reproduce right away:
 - Precondition holds only what is needed to reproduce, on one line. Don't repeat it in Steps.
 - Images: only ones that prove Actual, at most 2 per bug, in the `Evidence` line of that bug. No image → drop the line.
 
-**Dev to tag (B only):** the Jira issue assignee (`getJiraIssue` → `assignee.accountId`). No assignee, or QA wants someone else → QA gives a name/email, look it up with `lookupJiraAccountId`. Never guess an account id; several matches → ask QA to pick.
+**Dev to tag (B and D):** `dev` in `runs/<KEY>/state.json` (saved at analysis, before the ticket may move to QA). Don't read the assignee at posting time. No `dev` saved → the Jira issue assignee (`getJiraIssue` → `assignee.accountId`). QA can still change who is tagged when approving the draft. No assignee, or QA wants someone else → QA gives a name/email, look it up with `lookupJiraAccountId`. Never guess an account id; several matches → ask QA to pick.
 
 ## 3A. Create Testlane BUG
 
@@ -127,7 +127,7 @@ Source: `runs/<KEY>/decisions.md`, `Q` and `A` rows with an empty answer column 
 
 **Q2: …**
 
-**Assumptions (reply only if wrong)**
+**Assumptions**
 - A1: <assumption>
 - A2: …
 ```

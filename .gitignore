@@ -18,7 +18,6 @@ playwright/.auth/
 .playwright-mcp/
 playwright-report/
 test-results/
-tests/prod/manifest.json
 tests/prod/env.*.json
 !tests/prod/env.*.example.json
 *.har

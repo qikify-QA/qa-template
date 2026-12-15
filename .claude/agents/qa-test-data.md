@@ -61,6 +61,7 @@ Quét từng case, gom thành data requirement:
 | Case kiểm **chính luồng UI** đó (form, editor, validation UI) | **UI** bằng Playwright | Dựng qua MCP/API không thay được kết quả UI |
 | Cấu hình mà MCP/API không áp được (theo guide) | **UI**, hoặc MCP rồi bổ sung trên UI | Ghi rõ phần nào làm bằng đường nào |
 | Đối tượng thuộc hệ thống bên ngoài mà MCP không với tới | Trang admin của hệ thống đó bằng Playwright (server `playwright`) | Chưa có session thì nhờ người dùng login tay **một lần** |
+| UI/MCP/API thường không tạo được trạng thái cần (vd lùi `created_at`, sửa data, cleanup) | **SQL trên DB staging**, hoặc **endpoint hỗ trợ** nếu issue có | **Chỉ dùng trên staging.** Agent không có quyền DB thì đưa câu SQL cho QA chạy, ghi câu đó vào `note` của item |
 
 Ghi đường dựng của mỗi item vào `via` trong `data.json`.
 
