@@ -234,3 +234,37 @@ test('ma trận cấu hình: danh sách không đủ, đại diện không lý d
   assert.match(all, /V3: thiếu nguồn/);
   assert.match(all, /V3: trỏ tới BR9/);
 });
+
+// Câu Q đã trả lời / chưa trả lời: đọc cột "Trả lời" theo header bảng Blocking Questions.
+const Q_HEAD = `### Blocking Questions
+| Mã | Câu hỏi (trả lời đúng/sai) | Đề xuất | Căn cứ | Ảnh hưởng nếu khác đề xuất | Trả lời (ai, ngày) |
+|---|---|---|---|---|---|
+`;
+const withQ = (key, qRow, caseExtra) => {
+  setup(key, [tc(1, caseExtra), tc(2, { expected: 'Lỗi', scopeRef: ['BR2'], source: 'AC #2' }), tc(3, { priority: 'Medium', scopeRef: ['IA1'] })]);
+  fs.writeFileSync(path.join(runs, key, 'decisions.md'), DECISIONS.replace('### Blocking Questions\nKhông có.\n', Q_HEAD + qRow + '\n'));
+  return lint(key);
+};
+const QCASE = { codes: ['Q1'], source: 'AC #1, Q1' };
+
+test('Q đã trả lời: case mang Q không cần expected-unconfirmed', () => {
+  const r = withQ('PROJ-30', '| Q1 | Max 50? | Có | AC | BR1 | Có (PO, 2026-12-15) |', QCASE);
+  assert.equal(r.code, 0, r.errors.join('\n'));
+});
+
+test('Q chưa trả lời (ô trống) vẫn bắt gắn expected-unconfirmed', () => {
+  const r = withQ('PROJ-31', '| Q1 | Max 50? | Có | AC | BR1 | |', QCASE);
+  assert.ok(r.errors.some(e => /Q1 chưa trả lời/.test(e)), r.errors.join('\n'));
+});
+
+test('dòng Q thiếu ô Trả lời, hoặc ô ghi chữ giữ chỗ, là chưa trả lời', () => {
+  for (const [i, row] of ['| Q1 | Max 50? | Có | AC | BR1 |', '| Q1 | Max 50? | Có | AC | BR1 | — |', '| Q1 | Max 50? | Có | AC | BR1 | (chờ) |', '| Q1 | Max 50? | Có | AC | BR1 | TBD |'].entries()) {
+    const r = withQ(`PROJ-3${2 + i}`, row, QCASE);
+    assert.ok(r.errors.some(e => /Q1 chưa trả lời/.test(e)), `${row}\n${r.errors.join('\n')}`);
+  }
+});
+
+test('Q đã trả lời mà source không nhắc Qn là lỗi', () => {
+  const r = withQ('PROJ-36', '| Q1 | Max 50? | Có | AC | BR1 | Có (PO, 2026-12-15) |', { codes: ['Q1'], source: 'AC #1' });
+  assert.ok(r.errors.some(e => /đã trả lời: source phải nhắc Q1/.test(e)), r.errors.join('\n'));
+});
