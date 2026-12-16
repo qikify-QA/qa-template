@@ -16,6 +16,8 @@
  *
  * Đầu file là _product-guide.md; thiếu guide thì ghi một dòng cảnh báo rồi chạy tiếp. Chọn key trước bằng sync_objects.mjs --show (theo phạm vi, không theo tên). Mỗi key:
  *   object/feature → item kb.json của feature + item kb.json cấp object + item nối qua related_kb_ids (1 bước)
+ *                    Ref nhận cả `KB-1` (cùng object), `object/feature#KB-1`, `object/_object-level#KB-1`, `_product-level#KB-1`;
+ *                    item của object khác vẫn theo trạng thái oracle của object đó. Ref không tìm thấy được ghi ra context.md.
  *   object         → item kb.json cấp object + danh sách feature kèm user_goal (chưa tải item)
  *   key local      → ghi "knowledge gap" (ứng viên CCR)
  * Item được dùng làm expected khi: CONFIRMED_EXPECTED, không UNRESOLVED/KNOWN_DEFECT, có confirmation_source hợp lệ.
@@ -91,6 +93,21 @@ const itemsOf = o => {
   for (const f of listDir(K(o, 'features'))) add(readJson(K(o, 'features', f, 'kb.json')), `${o}/${f}`);
   return (objectItems[o] = all);
 };
+const PRODUCT_LEVEL = '_product-level';
+let productItems;
+const productItemsOf = () => (productItems ||= new Map((readJson(K('_product-kb.json')) || []).map(i => [i.kb_id, { ...i, where: PRODUCT_LEVEL, object: PRODUCT_LEVEL }])));
+// related_kb_ids → item, hoặc undefined. Mã trần là của object đang xét, không có thì mới tới cấp product.
+const related = (ref, object) => {
+  const at = ref.lastIndexOf('#');
+  const id = ref.slice(at + 1);
+  if (at < 0) return itemsOf(object).get(id) || productItemsOf().get(id);
+  const [head] = ref.slice(0, at).split('/');
+  if ([PRODUCT_LEVEL, '_product-kb', 'product'].includes(head)) return productItemsOf().get(id);
+  if (['_object-level', 'object', 'object-level', 'obj'].includes(head)) return itemsOf(object).get(id);
+  // `<feature>#KB` (dạng cũ) là feature của object đang xét; còn lại head là object_key.
+  if (!ref.slice(0, at).includes('/') && listDir(K(object, 'features')).includes(head)) return itemsOf(object).get(id);
+  return itemsOf(head).get(id);
+};
 
 const SOURCE_TYPES = new Set(['spec_doc', 'dev_doc', 'po_dev_confirm', 'test_case']);
 const validSource = s => !!s && typeof s === 'object' && SOURCE_TYPES.has(s.type) && !!s.ref && !!s.authored_on;
@@ -142,7 +159,9 @@ for (const k of keys) {
   const om = product?.objects?.find(x => x.object_key === o);
   if (!om) { gaps.push(`${k} (object chưa có trong knowledge)`); continue; }
   const items = itemsOf(o);
-  const noOracle = om.status !== 'PUBLISHED' || om.kb_items?.usable_as_oracle === false;
+  const blocked = m => !!m && (m.status !== 'PUBLISHED' || m.kb_items?.usable_as_oracle === false);
+  const noOracle = blocked(om);
+  const missingRefs = new Set();
   out.push(`## ${k}`, '', `Object ${o}: ${om.status} v${om.published_context_version}` + (om.kb_items ? ` · usable_as_oracle=${om.kb_items.usable_as_oracle}` : '') + (noOracle ? ' → **không dùng làm oracle**' : ''));
   if (om.issues?.length) out.push(`Issue của object: ${om.issues.join(' · ')}`);
   out.push('');
@@ -165,17 +184,23 @@ for (const k of keys) {
       out.push(...block('Phụ thuộc', p.dependencies), ...block('Rủi ro', p.risks), ...block('Chưa rõ', p.unknown_areas));
     }
     picked = [...items.values()].filter(i => i.where === `${o}/${f}` || i.where === o);
-    const ids = new Set(picked.map(i => i.kb_id));
-    for (const i of [...picked]) for (const r of i.related_kb_ids || []) if (!ids.has(r) && items.has(r)) ids.add(r), picked.push(items.get(r));
+    const taken = new Set(picked.map(addr));
+    for (const i of [...picked]) for (const r of i.related_kb_ids || []) {
+      const hit = related(r, i.object);
+      if (!hit) missingRefs.add(r);
+      else if (!taken.has(addr(hit))) taken.add(addr(hit)), picked.push(hit);
+    }
   }
   for (const i of picked) seen.set(addr(i), createHash('sha1').update(JSON.stringify([i.statement, i.knowledge_kind, i.status, i.confirmation_source, i.scope])).digest('hex').slice(0, 12));
-  const ok = noOracle ? [] : picked.filter(oracle);
+  // Item liên quan từ object khác bị chặn theo trạng thái của chính object đó.
+  const ok = picked.filter(i => oracle(i) && !blocked(i.object === o ? om : product.objects.find(x => x.object_key === i.object)));
   const needs = picked.filter(needsSource);
   const obs = picked.filter(i => !ok.includes(i) && !needs.includes(i));
   const staging = ok.filter(stagingOnly).length;
   out.push(`### Dùng được làm expected (${ok.length})`, '', ...(staging ? [`> ${staging}/${ok.length} item chỉ xác nhận trên staging.`, ''] : []), ...(ok.length ? ok.map(line) : ['- (không có)']), '');
   out.push(`### Cần xác nhận — CONFIRMED_EXPECTED thiếu nguồn, chưa dùng làm expected (${needs.length})`, '', ...(needs.length ? needs.map(line) : ['- (không có)']), '');
   out.push(`### Quan sát / suy luận — không làm expected (${obs.length})`, '', ...(obs.length ? obs.map(line) : ['- (không có)']), '');
+  if (missingRefs.size) out.push(`> Ref liên quan không tìm thấy trong knowledge: ${[...missingRefs].join(', ')}`, '');
   if (f && has('--checklists')) {
     const cd = readJson(K(o, 'checklists', `${f}.json`));
     const cl = cd?.checklists?.[0]?.checks || cd?.checks || [];
@@ -191,7 +216,7 @@ if (has('--refresh') && prev?.sha && prev.sha !== sha) {
   const old = Object.entries(prev.items || {}).filter(([k]) => objects.has(k.split('/')[1]));
   changes = {
     added: [...seen.keys()].filter(k => !prev.items?.[k]),
-    changed: old.filter(([k, h]) => seen.has(k) && seen.get(k) !== h).map(([k]) => k),
+    changed: Object.entries(prev.items || {}).filter(([k, h]) => seen.has(k) && seen.get(k) !== h).map(([k]) => k),
     removed: old.filter(([k]) => !seen.has(k)).map(([k]) => k),
   };
   const list = (t, l) => (l.length ? [`${t}:`, ...l.map(x => `- ${x}`), ''] : []);

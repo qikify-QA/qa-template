@@ -97,6 +97,28 @@ test('ghim SHA đầy đủ và đọc đúng snapshot dù clone đã đổi', (
   assert.equal(JSON.parse(fs.readFileSync(path.join(runs, 'PIN/context.json'), 'utf8')).previous_sha, first);
 });
 
+test('related_kb_ids: ref đầy đủ, sang object khác và cấp product đều được nạp', () => {
+  const meta = (object_key, extra = {}) => ({ object_key, status: 'PUBLISHED', published_context_version: '1', features: ['feat'], kb_items: { usable_as_oracle: true }, ...extra });
+  const ok = (id, extra) => item(id, { knowledge_kind: 'CONFIRMED_EXPECTED', confirmation_source: SOURCE, ...extra });
+  write(path.join(repo, 'manifest.json'), { products: [{ product_key: 'demo', objects: [meta('obj'), meta('other'), meta('stale', { status: 'STALE' })] }] });
+  write(path.join(P, '_product-kb.json'), [ok('KB-P-1'), ok('KB-P-2')]);
+  write(path.join(P, 'obj/features/feat/kb.json'), [item('KB-1', { related_kb_ids: [
+    'obj/second#KB-10', 'second#KB-11', 'other/feat#KB-20', 'other/_object-level#KB-21', '_product-level#KB-P-1', 'stale/feat#KB-30', 'other/feat#KB-404',
+  ] })]);
+  write(path.join(P, 'obj/features/second/kb.json'), [ok('KB-10'), ok('KB-11'), ok('KB-12')]);
+  write(path.join(P, 'other/kb.json'), [ok('KB-21')]);
+  write(path.join(P, 'other/features/feat/kb.json'), [ok('KB-20', { related_kb_ids: ['other/feat#KB-22'] }), ok('KB-22')]);
+  write(path.join(P, 'stale/features/feat/kb.json'), [ok('KB-30')]);
+  commit('related');
+  assert.equal(run('RELATED', ['obj/feat', '--no-pull']).status, 0);
+  const md = context('RELATED');
+  const usable = section(md, 'Dùng được'), obs = section(md, 'Quan sát');
+  for (const a of ['obj/KB-10', 'obj/KB-11', 'other/KB-20', 'other/KB-21', '_product-level/KB-P-1']) assert.ok(usable.includes(`demo/${a}**`), a);
+  assert.ok(obs.includes('demo/stale/KB-30**'), 'object STALE không làm oracle');
+  for (const id of ['KB-12', 'KB-22', 'KB-P-2']) assert.ok(!md.includes(`/${id}**`), `${id}: không được trỏ tới, hoặc ở bước 2`);
+  assert.match(md, /Ref liên quan không tìm thấy trong knowledge: other\/feat#KB-404/);
+});
+
 test('pull lỗi được ghi vào context.md', () => {
   assert.equal(run('PULL', ['obj/feat']).status, 0); // repo giả không có remote
   assert.match(context('PULL'), /Cảnh báo: không cập nhật được qa-knowledge/);
